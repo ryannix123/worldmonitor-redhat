@@ -20,9 +20,9 @@ on run
 	try
 		set launcher to my findLauncher()
 		if my L("status") is "running" then
-			my whenRunning()
+			my showRunningMenu()
 		else
-			my startUp()
+			my startWorldMonitor()
 		end if
 	on error errMsg number errNum
 		if errNum is -128 then return -- Cancel, or Stop in the progress window
@@ -110,7 +110,7 @@ end waitAndOpen
 -- ---------------------------------------------------------------------------
 -- Flows
 
-on startUp()
+on startWorldMonitor()
 	set progress total steps to 4
 	set progress completed steps to 0
 	set progress description to "Starting World Monitor"
@@ -124,9 +124,9 @@ on startUp()
 	my waitAndOpen()
 	set progress completed steps to 4
 	display notification "Panels fill in over the next 15-20 minutes." with title "World Monitor is running"
-end startUp
+end startWorldMonitor
 
-on whenRunning()
+on showRunningMenu()
 	set b to button returned of (display dialog "World Monitor is running." & return & return & "Update downloads the latest nightly build and restarts it, which takes a few minutes." buttons {"Stop", "Update", "Open"} default button "Open" with title appTitle with icon note)
 	if b is "Open" then
 		open location appURL
@@ -157,4 +157,4 @@ on whenRunning()
 			display notification "Your data is kept." with title "World Monitor stopped"
 		end if
 	end if
-end whenRunning
+end showRunningMenu
