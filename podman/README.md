@@ -112,10 +112,18 @@ catch up.
 ./deploy.sh -stop    # stop, keeping your cached data
 ./deploy.sh -keys    # add optional data-source keys you skipped (ACLED, Windy, DTM…)
 ./deploy.sh -reset   # re-enter your keys from scratch
+./deploy.sh -setup   # write .env without starting (no prompts when there's no terminal)
 ```
 
 After a reboot the Podman engine stops too — `podman machine start`, then
 `./deploy.sh`.
+
+### Prefer an app? `macos/build-app.sh`
+
+On a Mac, `./macos/build-app.sh` builds **World Monitor.app** into
+`~/Applications`. Double-click it to start everything and open the dashboard;
+double-click it again to **Open**, **Update** or **Stop**. It runs the same
+`deploy.sh`, so the two are interchangeable. See [`macos/README.md`](macos/README.md).
 
 ---
 
