@@ -51,6 +51,14 @@ iconutil -c icns "$iconset" -o "$APP/Contents/Resources/applet.icns"
 rm -rf "$tmp"
 
 plist="$APP/Contents/Info.plist"
+# Recent macOS (26 "Tahoe") builds applets with an asset-catalog icon:
+# Contents/Resources/Assets.car plus CFBundleIconName in Info.plist. macOS
+# prefers that over CFBundleIconFile, so our applet.icns was ignored and the
+# stock script icon showed. Remove the catalog and point at the .icns.
+rm -f "$APP/Contents/Resources/Assets.car"
+/usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$plist" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Set :CFBundleIconFile applet" "$plist" 2>/dev/null \
+  || /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string applet" "$plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$plist" 2>/dev/null \
   || /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string $BUNDLE_ID" "$plist"
 
@@ -59,8 +67,11 @@ plist="$APP/Contents/Info.plist"
 codesign --force --deep --sign - "$APP" >/dev/null 2>&1 \
   || echo "Note: couldn't re-sign the app ad hoc; it should still run when built locally."
 
-# Nudge Finder and the Dock to pick up the new icon.
+# Make Finder, the Dock and Spotlight re-read the bundle instead of showing a
+# cached icon from an earlier build.
 touch "$APP"
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+[[ -x "$LSREGISTER" ]] && "$LSREGISTER" -f "$APP" >/dev/null 2>&1 || true
 
 echo
 echo "Built: $APP"
