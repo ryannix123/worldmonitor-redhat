@@ -7,6 +7,9 @@
 #   ./deploy.sh -stop    stop the app (your data is kept)
 #   ./deploy.sh -keys     add optional data-source keys you skipped the first time
 #   ./deploy.sh -reset    re-enter all the keys from scratch
+#   ./deploy.sh -setup    write .env only, without starting. With no terminal
+#                         attached (the macOS app), required keys come from the
+#                         environment and optional ones are skipped.
 #
 # Open http://localhost:3000 once it's up.
 # =============================================================================
@@ -76,16 +79,30 @@ ask_key() {
   if [[ -n "$current" ]]; then
     return 0   # already set, leave it
   fi
-  if [[ "$mode" == "optional" ]]; then
-    printf "  %s (optional, press Enter to skip):\n  > " "$desc"
+  if [[ ! -t 0 ]]; then
+    # No terminal (the macOS app, or a script): take the value from the
+    # environment if it's there, skip optional keys that aren't, and fail
+    # clearly on a missing required one instead of hanging on `read`.
+    val="${!var:-}"
+    if [[ -z "$val" ]]; then
+      [[ "$mode" == "optional" ]] && return 0
+      warn "$var is required. Set it in the environment, or run ./deploy.sh in a terminal."
+      exit 1
+    fi
   else
-    printf "  %s:\n  > " "$desc"
+    if [[ "$mode" == "optional" ]]; then
+      printf "  %s (optional, press Enter to skip):\n  > " "$desc"
+    else
+      printf "  %s:\n  > " "$desc"
+    fi
+    read -r val
   fi
-  read -r val
-  # Escape any & and | so sed doesn't choke on pasted keys.
-  val="$(printf '%s' "$val" | sed 's/[&|]/\\&/g')"
   if grep -qE "^${var}=" "$ENV_FILE"; then
-    sed -i '' "s|^${var}=.*|${var}=${val}|" "$ENV_FILE"
+    # Escape & | and \ for the sed replacement only; the plain append below
+    # must write the key exactly as pasted.
+    local esc
+    esc="$(printf '%s' "$val" | sed 's/[&|\\]/\\&/g')"
+    sed -i '' "s|^${var}=.*|${var}=${esc}|" "$ENV_FILE"
   else
     printf '%s=%s\n' "$var" "$val" >> "$ENV_FILE"
   fi
@@ -263,6 +280,7 @@ case "${1:-}" in
   -version|version)  do_version ;;
   -reset|reset)      do_reset   ;;
   -keys|keys)        do_keys    ;;
+  -setup|setup)      setup_env; topup_env ;;
   -h|--help|help)
     bold "World Monitor"
     info "./deploy.sh          start it (prompts for keys the first time)"
