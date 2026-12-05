@@ -40,6 +40,37 @@ ENV npm_config_install_links=true
 # and applied at scan time via .grype.yaml. See README "On the CVE story".
 RUN npm ci --omit=dev --ignore-scripts
 
+# A few seeders import packages upstream lists as devDependencies, which
+# --omit=dev leaves out, so they crash on their first import
+# (ERR_MODULE_NOT_FOUND). Found 2026-12-05 when Sanctions & Designations had
+# never had data on any deployment:
+#   sax         seed-sanctions-pressure     (OFAC sanctions XML)
+#   tsx         seed-five-factor-scorecard
+#   pdfjs-dist  seed-imd-cyclone-marine     (via scripts/imd-cyclone-marine.mjs)
+# Install just these, at the versions in upstream's package-lock.json, rather
+# than every devDependency (Vite, Playwright, TypeScript... and their CVEs).
+# They go into a scratch folder and are copied in only where /build/node_modules
+# has nothing at that path, so the production tree is never overwritten.
+# build.yml fails the run, naming the seeder and package, if a seeder starts
+# importing a dev-only package that isn't in this list.
+ARG SEEDER_DEV_DEPS="sax tsx pdfjs-dist"
+RUN set -e; \
+    specs="$(node -e 'const l = require("./package-lock.json").packages || {}; const out = []; for (const n of process.argv.slice(1)) { const e = l["node_modules/" + n]; if (!e || !e.version) { console.error("[seeder-dev-deps] " + n + " is not in package-lock.json; update SEEDER_DEV_DEPS"); process.exit(1); } out.push(n + "@" + e.version); } console.log(out.join(" "));' $SEEDER_DEV_DEPS)"; \
+    echo "[seeder-dev-deps] installing $specs"; \
+    mkdir /tmp/sdd; cd /tmp/sdd; \
+    npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts $specs; \
+    cd /tmp/sdd/node_modules; \
+    for p in $(ls -d @*/* [!@.]* 2>/dev/null); do \
+      if [ ! -e "/build/node_modules/$p" ]; then \
+        mkdir -p "/build/node_modules/$(dirname "$p")"; \
+        cp -R "/tmp/sdd/node_modules/$p" "/build/node_modules/$p"; \
+      fi; \
+    done; \
+    cd /build; rm -rf /tmp/sdd; \
+    for n in $SEEDER_DEV_DEPS; do \
+      node --input-type=module -e 'console.log("[seeder-dev-deps] resolves " + process.argv[1] + " -> " + import.meta.resolve(process.argv[1]))' "$n"; \
+    done
+
 # The relay's requireShared() loads scripts/shared/inventory-facts.generated.json,
 # a build artifact upstream deliberately does not commit. The same generator the
 # app image runs writes it (plus api/_inventory-facts.generated.js and
