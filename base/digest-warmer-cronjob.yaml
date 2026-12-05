@@ -9,8 +9,10 @@
 # for two weeks in Nov 2026 (seen on the Podman stack; same code path here).
 #
 # Every 10 minutes this requests the digest the same way seed-insights does,
-# with a 150 s limit. The build makes no LLM calls and feeds are cached per
-# feed, so it costs no tokens. The Podman and NUC seed loops run the same
+# with a 120 s limit and one retry after 20 s. A cold start can briefly answer
+# 503; the retry keeps that from leaving a red pod. Two failures exit 1, so a
+# real problem still shows red. The build makes no LLM calls and feeds are
+# cached per feed, so it costs no tokens. The Podman and NUC seed loops run the same
 # request in the background; a CronJob is the OpenShift equivalent because the
 # seeder CronJob exits after each pass.
 apiVersion: batch/v1
@@ -29,7 +31,8 @@ spec:
   failedJobsHistoryLimit: 1
   jobTemplate:
     spec:
-      activeDeadlineSeconds: 200
+      # Two attempts of up to 120 s plus a 20 s pause between them.
+      activeDeadlineSeconds: 300
       backoffLimit: 0
       # Sandbox quotas count finished pods; don't keep 144 a day around.
       ttlSecondsAfterFinished: 600
@@ -49,12 +52,19 @@ spec:
                 - node
                 - -e
                 - >-
-                  fetch(process.env.API_BASE_URL + "/api/news/v1/list-feed-digest?variant=full&lang=en",
-                  { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
-                  "Origin": "https://worldmonitor.app", "X-WorldMonitor-Key": process.env.WORLDMONITOR_RELAY_KEY || "" },
-                  signal: AbortSignal.timeout(150000) })
-                  .then(function (r) { console.log("[digest-warm] HTTP " + r.status); if (!r.ok) process.exitCode = 1; return r.arrayBuffer(); })
-                  .catch(function (e) { console.log("[digest-warm] " + e.message); process.exitCode = 1; })
+                  var url = process.env.API_BASE_URL + "/api/news/v1/list-feed-digest?variant=full&lang=en";
+                  var headers = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
+                  "Origin": "https://worldmonitor.app", "X-WorldMonitor-Key": process.env.WORLDMONITOR_RELAY_KEY || "" };
+                  function warm(attempt) {
+                  return fetch(url, { headers: headers, signal: AbortSignal.timeout(120000) })
+                  .then(function (r) { return r.arrayBuffer().then(function () {
+                  if (!r.ok) throw new Error("HTTP " + r.status);
+                  console.log("[digest-warm] HTTP " + r.status + (attempt > 1 ? " on retry" : "")); }); })
+                  .catch(function (e) {
+                  if (attempt < 2) { console.log("[digest-warm] " + e.message + ", retrying in 20s");
+                  return new Promise(function (done) { setTimeout(done, 20000); }).then(function () { return warm(attempt + 1); }); }
+                  console.log("[digest-warm] " + e.message + " after retry, giving up"); process.exitCode = 1; }); }
+                  warm(1);
               env:
                 - name: API_BASE_URL
                   value: "http://worldmonitor:8080"
