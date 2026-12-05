@@ -22,7 +22,10 @@ spec:
             matchExpressions:
               - key: app.kubernetes.io/name
                 operator: In
-                values: ["worldmonitor", "ais-relay", "redis-rest"]
+                # worldmonitor-seeders: the seeder CronJob writes every panel's
+                # data through redis-rest. Missing until Dec 2026, so on overlays
+                # that keep these policies (sno) every seeder failed to connect.
+                values: ["worldmonitor", "ais-relay", "redis-rest", "worldmonitor-seeders"]
 ---
 # The Route needs to reach the frontend; allow ingress from the router namespace.
 apiVersion: networking.k8s.io/v1
@@ -42,3 +45,31 @@ spec:
         - namespaceSelector:
             matchLabels:
               policy-group.network.openshift.io/ingress: ""
+---
+# In-namespace callers of the app's API. allow-router-to-frontend admits only
+# the router, so without this the seeders (seed-insights, resilience refresh
+# and others call the app), the digest warmer, and the relay's warm pings were
+# all refused on overlays that keep these policies (sno). The Sandbox overlays
+# delete every policy here, so they never saw it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-internal-to-app
+  labels:
+    app.kubernetes.io/part-of: worldmonitor
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: worldmonitor
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: ["ais-relay", "worldmonitor-seeders", "worldmonitor-digest-warmer"]
+      ports:
+        - protocol: TCP
+          port: 8080
