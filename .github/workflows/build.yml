@@ -372,6 +372,10 @@ jobs:
               print(f'::error::file: dependency problem - {b}')
           sys.exit(1 if bad else 0)
           PY
+          # Seeders that import a devDependency crash on start in this image
+          # (npm ci --omit=dev) unless it's on SEEDER_DEV_DEPS. Name them here.
+          python3 "$REPO/.github/scripts/check-seeder-dev-deps.py" \
+            "$RUNNER_TEMP/upstream" "$REPO/containers/Containerfile.ubi10-relay"
           mkdir -p "$RUNNER_TEMP/upstream/containers"
           cp "$REPO/containers/Containerfile.ubi10-relay" \
              "$RUNNER_TEMP/upstream/containers/"
