@@ -193,6 +193,7 @@ without its key.
 | `ACLED_EMAIL` / `ACLED_PASSWORD` | Second conflict source (OAuth login; a legacy ACLED "API key" is not accepted) | <https://acleddata.com> |
 | `WINDY_API_KEY` | Live Webcams tile (free tier, low-res previews, attribution shown) | <https://api.windy.com> |
 | `DTM_API_KEY` | Refugees & displacement (IOM DTM) | <https://dtm.iom.int> |
+| `CLOUDFLARE_API_TOKEN` | Internet outages map layer. Custom token, **Account → Radar → Read** | <https://dash.cloudflare.com/profile/api-tokens> |
 
 Optional extras the seed pass will use if present (skipped cleanly if not):
 `NASA_FIRMS_API_KEY` (fire detections), `CLOUDFLARE_API_TOKEN` (internet

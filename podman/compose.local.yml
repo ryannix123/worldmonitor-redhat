@@ -239,6 +239,8 @@ services:
       GROQ_API_KEY: "${GROQ_API_KEY:-}"
       WINDY_API_KEY: "${WINDY_API_KEY:-}"
       DTM_API_KEY: "${DTM_API_KEY:-}"
+      # Cloudflare Radar (Account > Radar > Read) for the map's outages layer.
+      CLOUDFLARE_API_TOKEN: "${CLOUDFLARE_API_TOKEN:-}"
       # Must match the app's value (see the worldmonitor service).
       WORLDMONITOR_SEED_REFRESH_KEY: "${WORLDMONITOR_SEED_REFRESH_KEY}"
     depends_on:
