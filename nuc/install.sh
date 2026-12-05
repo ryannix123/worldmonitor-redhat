@@ -157,6 +157,7 @@ askopt() {  # askopt VAR "label"
 echo
 askopt WINDY_API_KEY     "Windy key — live webcams tile (api.windy.com, free tier)"
 askopt DTM_API_KEY       "IOM DTM key — displacement panel (dtm-apim-portal.iom.int)"
+askopt CLOUDFLARE_API_TOKEN "Cloudflare Radar token — outages map layer (Account > Radar > Read)"
 askopt UCDP_ACCESS_TOKEN "UCDP token — armed-conflict data"
 askopt ACLED_EMAIL       "ACLED login email — needs a Research-tier account (a .edu address); the old API key does not work"
 [ -n "$(getvar ACLED_EMAIL)" ] && askopt ACLED_PASSWORD "ACLED password"

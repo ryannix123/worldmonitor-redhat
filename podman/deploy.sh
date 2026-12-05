@@ -144,6 +144,7 @@ setup_env() {
   ask_key GROQ_API_KEY       "Groq key (fast inference)"           optional
   ask_key WINDY_API_KEY      "Windy key (live webcams, free tier)" optional
   ask_key DTM_API_KEY        "IOM DTM key (displacement data)"     optional
+  ask_key CLOUDFLARE_API_TOKEN "Cloudflare Radar token (internet outages; Account > Radar > Read)" optional
   echo
   ok "Saved to .env"
 }
@@ -180,6 +181,7 @@ do_keys() {
   ask_key GROQ_API_KEY       "Groq key (fast inference)"           optional
   ask_key WINDY_API_KEY      "Windy key (live webcams, free tier)" optional
   ask_key DTM_API_KEY        "IOM DTM key (displacement data)"     optional
+  ask_key CLOUDFLARE_API_TOKEN "Cloudflare Radar token (internet outages; Account > Radar > Read)" optional
   echo
   ok "Saved. Apply with:  ./deploy.sh -update   (containers are recreated with the new env)"
 }
