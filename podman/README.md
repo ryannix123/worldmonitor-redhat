@@ -129,9 +129,13 @@ double-click it again to **Open**, **Update** or **Stop**. It runs the same
 
 ## Seeding
 
-The `seeders` container runs one full pass on startup, then repeats hourly. A
-full pass is ~150 sequential scripts and takes **15–20 minutes**, so panels fill
-in gradually rather than all at once. Watch it:
+The `seeders` container starts by building the news digest and running a short
+**priority pass**: the seeders behind the World view's panels (Security
+Advisories, Armed Conflict, Live Intelligence, Force Posture, the map layers,
+then AI Insights and Escalation Monitor), so those fill in within a few
+minutes. Then it does one full pass of ~150 scripts (**15–20 minutes**), and
+repeats hourly. Change the priority list with `SEED_PRIORITY="seed-a seed-b"`
+on the `seeders` service, or turn it off with `SEED_PRIORITY=none`. Watch it:
 
 ```bash
 podman compose -f compose.local.yml logs -f seeders | grep -E 'OK|SKIP|FAIL|Done:'

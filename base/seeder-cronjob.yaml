@@ -65,7 +65,7 @@ spec:
                 - sh
                 - -c
                 - |
-                  cd /app
+                  cd /app || exit 1
                   if [ -f /app/srh-compat-shim.cjs ]; then
                     export NODE_OPTIONS="--require /app/srh-compat-shim.cjs"
                     echo "[cronjob] SRH shim preloaded"
@@ -73,31 +73,46 @@ spec:
                     echo "[cronjob] WARN: /app/srh-compat-shim.cjs absent - running without it"
                   fi
 
-                  # --- Priority pass: demo-critical panels first ---------------
-                  # run-seeders.sh globs seed-*.mjs alphabetically, so market /
-                  # breadth / fear-greed / earnings seed LAST — behind slow
-                  # reference feeds (climate-zone-normals ~4min, comtrade up to
-                  # the 600s cap) that happen to sort early. On a fresh deploy or
-                  # a demo, that means the panels an audience actually looks at
-                  # are the last to fill.
-                  #
-                  # Seed those few explicitly first so they populate within a
-                  # minute or two. The full runner below then does the complete
-                  # set; re-running this handful is harmless — each seeder is
-                  # idempotent and just rewrites the same Redis key. The -f guard
-                  # means a renamed/missing seeder logs and falls through to its
-                  # normal slot in the full run rather than erroring. Override the
-                  # default list at runtime with SEED_PRIORITY.
-                  PRIORITY_SEEDERS="${SEED_PRIORITY:-seed-market-quotes seed-market-breadth seed-fear-greed seed-earnings-calendar seed-economic-calendar seed-sector-heatmap seed-commodity-quotes seed-crypto-quotes}"
-                  echo "[cronjob] priority pass: $PRIORITY_SEEDERS"
-                  for s in $PRIORITY_SEEDERS; do
-                    if [ -f "scripts/${s}.mjs" ]; then
-                      echo "→ [priority] ${s}.mjs"
-                      node "scripts/${s}.mjs" || echo "  [priority] ${s} failed — full run will retry"
-                    else
-                      echo "  [priority] scripts/${s}.mjs absent — skipping (full run covers it)"
-                    fi
-                  done
+                  # --- Build the news digest first ----------------------------
+                  # seed-insights (AI Insights) needs it and gives up after 30 s
+                  # on a cold build; the digest-warmer CronJob keeps it warm
+                  # after that, but on a fresh deploy this job runs first.
+                  echo "[cronjob] building the news digest"
+                  node -e 'fetch(process.env.API_BASE_URL + "/api/news/v1/list-feed-digest?variant=full&lang=en", { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36", "Origin": "https://worldmonitor.app", "X-WorldMonitor-Key": process.env.WORLDMONITOR_RELAY_KEY || "" }, signal: AbortSignal.timeout(150000) }).then(function (r) { if (!r.ok) console.log("[digest-warm] HTTP " + r.status); return r.arrayBuffer(); }).catch(function (e) { console.log("[digest-warm] " + e.message); })'
+
+                  # --- Priority pass: the World view's panels first ------------
+                  # run-seeders.sh globs seed-*.mjs alphabetically, so on a fresh
+                  # deploy the panels an audience looks at (Live Intelligence,
+                  # Force Posture, Escalation Monitor, AI Insights...) waited
+                  # 20-30 min behind economic reference feeds. These go first: the
+                  # panels' inputs, then AI Insights and Escalation Monitor, which
+                  # are built from them, then the market tickers. Each gets 120 s
+                  # at most; one without its API key just reports SKIP. The full
+                  # pass below runs them again. Override with SEED_PRIORITY, or
+                  # SEED_PRIORITY=none.
+                  PRIORITY_SEEDERS="${SEED_PRIORITY:-seed-security-advisories seed-ucdp-events seed-unrest-events seed-gdelt-intel seed-cross-strait-activity seed-military-flights seed-earthquakes seed-internet-outages seed-natural-events seed-weather-alerts seed-cyber-threats seed-insights seed-correlation seed-market-quotes seed-market-breadth seed-fear-greed seed-earnings-calendar seed-economic-calendar seed-sector-heatmap seed-commodity-quotes seed-crypto-quotes}"
+                  if [ "$PRIORITY_SEEDERS" != "none" ]; then
+                    echo "[cronjob] priority pass: $PRIORITY_SEEDERS"
+                    for s in $PRIORITY_SEEDERS; do
+                      if [ ! -f "scripts/$s.mjs" ]; then
+                        echo "→ [priority] $s.mjs ... SKIP (not in this image)"
+                        continue
+                      fi
+                      out="$(timeout -k 10 120 node "scripts/$s.mjs" 2>&1)"
+                      rc=$?
+                      last="$(printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -n 1)"
+                      if [ "$rc" -eq 124 ]; then
+                        echo "→ [priority] $s.mjs ... TIMEOUT (120s)"
+                      elif printf '%s' "$last" | grep -qi 'skip\|not set\|missing.*key\|not found'; then
+                        echo "→ [priority] $s.mjs ... SKIP ($last)"
+                      elif [ "$rc" -eq 0 ]; then
+                        echo "→ [priority] $s.mjs ... OK"
+                      else
+                        echo "→ [priority] $s.mjs ... FAIL ($last)"
+                      fi
+                    done
+                    echo "[cronjob] priority pass done"
+                  fi
 
                   # --- Full pass: the image's own runner does everything -------
                   echo "[cronjob] full pass: scripts/run-seeders.sh"
