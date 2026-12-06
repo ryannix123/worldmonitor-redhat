@@ -1,5 +1,5 @@
 # OpenClaw — the "ask the wall" agent. Same NUC, same Podman network, one more
-# unit. It reaches World Monitor's MCP server at http://worldmonitor:3000/api/mcp
+# unit. It reaches World Monitor's MCP server at http://worldmonitor:8080/api/mcp
 # inside the worldmonitor network and is published ONLY on localhost:18789, so
 # the kiosk browser on this box is its one client (no device pairing for
 # laptops, no token on the office card). Chat appears as the kiosk's second

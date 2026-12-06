@@ -61,7 +61,8 @@ Firefox in kiosk mode, screen never blanks. (Needs Fedora Workstation.)
 
 ## The OpenClaw agent ("ask the wall")
 
-A sixth unit, installed by default (`--no-openclaw` to skip). It runs
+An optional sixth unit, **off by default** — install it with
+`sudo ./install.sh --with-openclaw` (re-running without the flag removes it again). It runs
 [OpenClaw](https://github.com/ryannix123/openclaw-on-openshift) from the same
 nightly image as the OpenShift deployment, pointed at World Monitor's MCP
 server over the private Podman network, and does two things:
@@ -130,7 +131,7 @@ prefix is what makes `systemctl --user` work from a root shell):
 ```bash
 cd /    # podman (as wm) must be able to enter the current directory
 WM='sudo -u wm XDG_RUNTIME_DIR=/run/user/'$(id -u wm)
-$WM systemctl --user status worldmonitor ais-relay redis-rest redis seeders openclaw
+$WM systemctl --user status worldmonitor ais-relay redis-rest redis seeders
 $WM podman logs --tail 50 worldmonitor
 $WM podman logs -f seeders | grep -E 'OK|SKIP|FAIL|Done:'
 $WM systemctl --user restart worldmonitor seeders     # after editing .env
