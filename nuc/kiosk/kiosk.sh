@@ -11,7 +11,8 @@
 # Brave runs in APP MODE: the dashboard fills the screen with no address bar,
 # tabs or menus, but it is still an ordinary window. A news story opens in a
 # separate, normal Brave window on top (tabs, back button); close it and the
-# wall is underneath, never navigated away. Alt-F4 really closes the wall —
+# wall is underneath, never navigated away; reading windows left open for 20
+# minutes are closed by the watchdog. Alt-F4 really closes the wall —
 # the watchdog brings it back within 2 minutes unless paused, and the icon
 # brings it back at once. (Firefox has no app mode, so it keeps --kiosk.)
 #
@@ -25,6 +26,7 @@ PAUSE="$HOME/.config/worldmonitor/kiosk.paused"
 PROFILE_BRAVE="$HOME/.wm-kiosk-brave"
 PROFILE_FIREFOX="$HOME/.wm-kiosk-profile"
 CHECK_EVERY="${KIOSK_CHECK_EVERY:-120}"   # seconds
+READER_MAX_AGE="${KIOSK_READER_MAX_AGE:-1200}"   # close reading windows after 20 min
 
 # Default: the bare dashboard address, so the wall comes up the way it was
 # last left. World Monitor saves layer and time-window choices in the browser
@@ -89,6 +91,33 @@ wall_is_open() {
   fi
 }
 
+# Reading windows (news stories opened from the wall) are closed once they
+# have been open READER_MAX_AGE seconds, so the wall doesn't end up buried.
+# Only windows that belong to the kiosk's own Brave profile are touched —
+# never the wall itself, the OpenClaw chat, or any other app. Needs wmctrl on
+# X11; elsewhere this does nothing. Closing is a normal window close.
+declare -A FIRST_SEEN
+close_stale_readers() {
+  [ "$KIOSK_BROWSER" = brave ] && [ -n "${DISPLAY:-}" ] || return 0
+  command -v wmctrl >/dev/null 2>&1 || return 0
+  local now id pid title seen=" "
+  now=$(date +%s)
+  while read -r id _ pid _ title; do
+    case "$title" in *"World Monitor"*|*OpenClaw*) continue ;; esac
+    [ -r "/proc/$pid/cmdline" ] || continue
+    tr '\0' ' ' < "/proc/$pid/cmdline" | grep -qF -- "--user-data-dir=$PROFILE_BRAVE" || continue
+    seen+="$id "
+    [ -n "${FIRST_SEEN[$id]:-}" ] || FIRST_SEEN[$id]=$now
+    if [ $((now - FIRST_SEEN[$id])) -ge "$READER_MAX_AGE" ]; then
+      wmctrl -i -c "$id"
+      unset "FIRST_SEEN[$id]"
+    fi
+  done < <(wmctrl -lp 2>/dev/null)
+  for id in "${!FIRST_SEEN[@]}"; do   # forget windows that are gone
+    [[ "$seen" == *" $id "* ]] || unset "FIRST_SEEN[$id]"
+  done
+}
+
 case "${1:-}" in
   --open)   wall_is_open || open_wall; exit 0 ;;
   --pause)  touch "$PAUSE"; echo "Wall paused: it will not reopen until 'kiosk.sh --resume' or the World Monitor icon."; exit 0 ;;
@@ -113,4 +142,5 @@ while true; do
   sleep "$CHECK_EVERY"
   [ -f "$PAUSE" ] && continue
   wall_is_open || open_wall
+  close_stale_readers
 done
