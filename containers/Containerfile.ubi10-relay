@@ -81,6 +81,21 @@ RUN set -e; \
 COPY . .
 RUN node scripts/generate-inventory-facts.mjs
 
+# Drop the retired GDELT DOC-API seeder. Upstream's #5843 moved production to
+# seed-gdelt-bulk-materializer.mjs and kept seed-gdelt-intel.mjs only as a
+# rollback seam ("DEPRECATED — ROLLBACK SEAM ONLY"). Both seed the same key
+# under the same lock, intelligence:gdelt-intel, but the old one takes it for
+# 2 hours; run-seeders.sh runs every seed-*.mjs, so each hourly pass started
+# it, its SEED_TIMEOUT killed it, and the orphaned 2h lock made the next
+# materializer run SKIP — Live Intelligence stayed "temporarily unavailable".
+# Guarded both ways: fail the build if the file is gone or no longer
+# deprecated, so this step is revisited instead of silently drifting.
+RUN set -e; f=scripts/seed-gdelt-intel.mjs; \
+    [ -f "$f" ] || { echo "[drop-gdelt-intel] $f is gone upstream; remove this step"; exit 1; }; \
+    head -5 "$f" | grep -q "DEPRECATED" || { echo "[drop-gdelt-intel] $f is no longer marked DEPRECATED; re-check before dropping it"; exit 1; }; \
+    [ -f scripts/seed-gdelt-bulk-materializer.mjs ] || { echo "[drop-gdelt-intel] the bulk materializer is missing"; exit 1; }; \
+    rm "$f"; echo "[drop-gdelt-intel] removed $f (superseded by seed-gdelt-bulk-materializer.mjs)"
+
 # ── Runtime ──────────────────────────────────────────────────────────────────
 FROM ${NODE_IMAGE} AS final
 
