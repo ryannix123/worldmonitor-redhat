@@ -3,9 +3,12 @@
 # Optional: turn the appliance into a wall display (Fedora Workstation / GNOME)
 # =============================================================================
 # Run as root AFTER install.sh:   sudo ./kiosk/setup-kiosk.sh
+#   (stack under another user:    sudo WM_USER=sadmin ./kiosk/setup-kiosk.sh)
+#   (pick the browser:            KIOSK_BROWSER=brave|firefox; default: Brave
+#                                 if it is installed, otherwise Firefox)
 #
-#   * GDM auto-logs-in the `wm` user at boot
-#   * Firefox opens full-screen in kiosk mode on the dashboard
+#   * GDM auto-logs-in that user at boot
+#   * the browser opens full-screen in kiosk mode on the dashboard
 #   * screen blanking, lock, and sleep are disabled
 #   * Firefox first-run pages, telemetry, and update nags are disabled by policy
 #
@@ -19,7 +22,21 @@ WM_HOME="$(getent passwd "$WM_USER" | cut -d: -f6)"
 [ -n "$WM_HOME" ] || { echo "user $WM_USER not found — run install.sh first"; exit 1; }
 command -v gdm >/dev/null 2>&1 || [ -d /etc/gdm ] || { echo "GDM not found — this needs Fedora Workstation (GNOME)"; exit 1; }
 
-dnf install -y -q firefox >/dev/null
+if [ -z "${KIOSK_BROWSER:-}" ]; then
+  if command -v brave-browser >/dev/null 2>&1 || flatpak info com.brave.Browser >/dev/null 2>&1; then
+    KIOSK_BROWSER=brave
+  else
+    KIOSK_BROWSER=firefox
+  fi
+fi
+case "$KIOSK_BROWSER" in
+  brave)
+    command -v brave-browser >/dev/null 2>&1 || flatpak info com.brave.Browser >/dev/null 2>&1 \
+      || { echo "KIOSK_BROWSER=brave but Brave is not installed"; exit 1; } ;;
+  firefox) dnf install -y -q firefox >/dev/null ;;
+  *) echo "KIOSK_BROWSER must be brave or firefox"; exit 1 ;;
+esac
+echo "Kiosk browser: $KIOSK_BROWSER (user $WM_USER)"
 
 # --- GDM autologin ------------------------------------------------------------
 python3 - "$WM_USER" <<'PY'
@@ -48,6 +65,8 @@ JSON
 CFG="$WM_HOME/.config/worldmonitor"
 install -d -o "$WM_USER" -g "$WM_USER" -m 700 "$CFG" "$WM_HOME/.config/autostart"
 install -o "$WM_USER" -g "$WM_USER" -m 755 "$(dirname "$0")/kiosk.sh" "$CFG/kiosk.sh"
+echo "KIOSK_BROWSER=$KIOSK_BROWSER" > "$CFG/kiosk.conf"
+chown "$WM_USER:$WM_USER" "$CFG/kiosk.conf"
 cat > "$WM_HOME/.config/autostart/worldmonitor-kiosk.desktop" <<DESK
 [Desktop Entry]
 Type=Application
