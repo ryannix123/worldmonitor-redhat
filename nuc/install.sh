@@ -71,6 +71,11 @@ hostnamectl set-hostname "$HOSTNAME_NEW"
 timedatectl set-timezone "$TZ_NEW"
 systemctl enable --now avahi-daemon >/dev/null 2>&1 || true
 
+# Redis forks for its background save; without overcommit that fork can fail
+# (and Redis warns at every start). Host-wide, so it is set here, not in Quadlet.
+echo 'vm.overcommit_memory = 1' > /etc/sysctl.d/90-worldmonitor-redis.conf
+sysctl -q -p /etc/sysctl.d/90-worldmonitor-redis.conf
+
 # ---- 3. service user ---------------------------------------------------------
 if ! id "$WM_USER" >/dev/null 2>&1; then
   log "Creating service user $WM_USER"
