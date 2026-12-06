@@ -9,7 +9,10 @@
 #
 #   * the display manager auto-logs-in that user at boot (GDM for GNOME,
 #     LightDM for Cinnamon; KIOSK_DESKTOP=gnome|cinnamon overrides the detection)
-#   * the browser opens full-screen in kiosk mode on the dashboard
+#   * the dashboard opens full-screen in Brave APP MODE (no browser UI; news
+#     stories open in a separate normal window), watched every 2 min and
+#     reopened if closed; "World Monitor" menu/desktop icon reopens it at once.
+#     Firefox, which has no app mode, uses kiosk mode instead.
 #   * screen blanking, lock, and sleep are disabled
 #   * Firefox first-run pages, telemetry, and update nags are disabled by policy
 #
@@ -95,8 +98,13 @@ JSON
 CFG="$WM_HOME/.config/worldmonitor"
 install -d -o "$WM_USER" -g "$WM_USER" -m 700 "$CFG" "$WM_HOME/.config/autostart"
 install -o "$WM_USER" -g "$WM_USER" -m 755 "$(dirname "$0")/kiosk.sh" "$CFG/kiosk.sh"
-echo "KIOSK_BROWSER=$KIOSK_BROWSER" > "$CFG/kiosk.conf"
-chown "$WM_USER:$WM_USER" "$CFG/kiosk.conf"
+# kiosk.conf: set KIOSK_BROWSER, keep anything else (e.g. a KIOSK_URL override).
+touch "$CFG/kiosk.conf"
+sed -i '/^KIOSK_BROWSER=/d' "$CFG/kiosk.conf"
+echo "KIOSK_BROWSER=$KIOSK_BROWSER" >> "$CFG/kiosk.conf"
+chown "$WM_USER:$WM_USER" "$CFG/kiosk.conf"; chmod 644 "$CFG/kiosk.conf"
+# wmctrl lets the watchdog tell the wall window from a news window (X11).
+dnf install -y -q wmctrl >/dev/null 2>&1 || echo "note: wmctrl not installed; the watchdog falls back to a process check"
 cat > "$WM_HOME/.config/autostart/worldmonitor-kiosk.desktop" <<DESK
 [Desktop Entry]
 Type=Application
@@ -105,6 +113,23 @@ Exec=$CFG/kiosk.sh
 X-GNOME-Autostart-enabled=true
 DESK
 chown "$WM_USER:$WM_USER" "$WM_HOME/.config/autostart/worldmonitor-kiosk.desktop"
+
+# "World Monitor" in the applications menu and on the desktop: reopens the
+# wall at once (and lifts a --pause).
+install -d -o "$WM_USER" -g "$WM_USER" -m 755 "$WM_HOME/.local/share/applications" "$WM_HOME/Desktop"
+for d in "$WM_HOME/.local/share/applications" "$WM_HOME/Desktop"; do
+  cat > "$d/worldmonitor-wall.desktop" <<DESK
+[Desktop Entry]
+Type=Application
+Name=World Monitor
+Comment=Open the World Monitor wall
+Exec=$CFG/kiosk.sh --resume
+Icon=applications-internet
+Terminal=false
+Categories=Network;
+DESK
+  chown "$WM_USER:$WM_USER" "$d/worldmonitor-wall.desktop"; chmod 755 "$d/worldmonitor-wall.desktop"
+done
 
 # --- never blank, never lock, never sleep --------------------------------------
 # Both desktops' keys are set; a key this box does not have is skipped.
@@ -125,4 +150,5 @@ systemctl set-default graphical.target >/dev/null
 echo
 echo "Kiosk: $KIOSK_DESKTOP desktop, $KIOSK_BROWSER browser, autologin as $WM_USER"
 echo "Kiosk configured. Reboot to start it:  sudo systemctl reboot"
-echo "Change the dashboard layout in:        $CFG/kiosk.sh  (KIOSK_URL)"
+echo "Maintenance: $CFG/kiosk.sh --pause  (then Alt-F4);  --resume or the icon to bring it back"
+echo "Default view override (optional):     KIOSK_URL='...' in $CFG/kiosk.conf"
