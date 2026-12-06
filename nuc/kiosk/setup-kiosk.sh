@@ -11,7 +11,8 @@
 #     LightDM for Cinnamon; KIOSK_DESKTOP=gnome|cinnamon overrides the detection)
 #   * the dashboard opens full-screen in Brave APP MODE (no browser UI; news
 #     stories open in a separate normal window), watched every 2 min and
-#     reopened if closed; "World Monitor" menu/desktop icon reopens it at once.
+#     reopened if closed; news windows left open 20 min are closed; the
+#     "World Monitor" menu/desktop icon reopens the wall at once.
 #     Firefox, which has no app mode, uses kiosk mode instead.
 #   * screen blanking, lock, and sleep are disabled
 #   * Firefox first-run pages, telemetry, and update nags are disabled by policy

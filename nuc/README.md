@@ -43,7 +43,8 @@ For a wall display, also run `sudo ./kiosk/setup-kiosk.sh` (add `WM_USER=sadmin`
 if the stack runs under that account). It sets up auto-login (GDM for GNOME,
 LightDM for Cinnamon), opens the dashboard full-screen in Brave **app mode**
 (no browser UI; a news story opens in its own normal window, close it and the
-wall is underneath), reopens the wall within 2 minutes if it gets closed, puts
+wall is underneath; reading windows left open 20 minutes are closed), reopens
+the wall within 2 minutes if it gets closed, puts
 a **World Monitor** icon in the menu and on the desktop, and stops the screen
 blanking. For maintenance: `~/.config/worldmonitor/kiosk.sh --pause`, then
 Alt-F4; the icon or `--resume` brings the wall back.
