@@ -161,7 +161,7 @@ if [ -z "$(getvar OPENROUTER_API_KEY)" ]; then
   [ -n "$key" ] && setvar OPENROUTER_API_KEY "$key" || warn "no OpenRouter key — AI panels will show UNAVAILABLE until one is set in $ENV_FILE"
 fi
 # Optional data-source keys (all free registrations). Enter to skip; only
-# asked for when blank, so re-running never nags. Same list as podman/deploy.sh -keys.
+# asked for when blank, so re-running never nags. Same list as podman/deploy.sh -keys (keep the two in step).
 askopt() {  # askopt VAR "label"
   [ -n "$(getvar "$1")" ] && return 0
   printf '  %s (optional, Enter to skip):\n  > ' "$2"
@@ -174,10 +174,12 @@ askopt WINDY_API_KEY     "Windy key — live webcams tile (api.windy.com, free t
 askopt DTM_API_KEY       "IOM DTM key — displacement panel (dtm-apim-portal.iom.int)"
 askopt CLOUDFLARE_API_TOKEN "Cloudflare Radar token — outages map layer (Account > Radar > Read)"
 askopt UCDP_ACCESS_TOKEN "UCDP token — armed-conflict data"
+askopt AISSTREAM_API_KEY "AISStream key — live ships and carrier strike groups on the map (aisstream.io)"
 askopt ACLED_EMAIL       "ACLED login email — needs a Research-tier account (a .edu address); the old API key does not work"
 [ -n "$(getvar ACLED_EMAIL)" ] && askopt ACLED_PASSWORD "ACLED password"
 askopt FINNHUB_API_KEY   "Finnhub key — market data"
 askopt FRED_API_KEY      "FRED key — economic data"
+askopt GROQ_API_KEY      "Groq key — fast inference"
 chown "$WM_USER:$WM_USER" "$ENV_FILE"; chmod 600 "$ENV_FILE"
 
 # ---- 6b. OpenClaw agent -----------------------------------------------------
