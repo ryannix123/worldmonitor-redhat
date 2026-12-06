@@ -155,11 +155,36 @@ add(f'<path d="{rope_path}" fill="none" stroke="#b39b6a" stroke-width="15" strok
 add(f'<path d="{rope_path}" fill="none" stroke="{DUST}" stroke-width="15" stroke-linecap="butt" stroke-dasharray="6 10"/>')
 add('</g>')
 
-# Caption
-add(f'<text x="{CX}" y="{CY + 790}" text-anchor="middle" font-family="Montserrat" font-weight="600" '
-    f'font-size="58" letter-spacing="26" fill="{GOLD}">NAVY  ·  MARINE CORPS</text>')
-add(f'<text x="{CX}" y="{CY + 870}" text-anchor="middle" font-family="Inter" font-weight="300" '
-    f'font-size="34" letter-spacing="20" fill="#80838a">WORLD MONITOR</text>')
+# Caption: NAVY ★ MARINES over WORLD MONITOR. Widths are measured so the
+# group sits on the emblem's centre line (SVG letter-spacing also trails the
+# last glyph, which shifts text-anchor="middle" text off centre).
+MONTSERRAT = "/usr/share/fonts/truetype/google-fonts/ofl/montserrat/Montserrat[wght].ttf"
+INTER_LIGHT = "/usr/share/fonts/opentype/inter/Inter-Light.otf"
+
+
+def spaced_width(path, size, text, spacing, weight=None):
+    f = ImageFont.truetype(path, size)
+    if weight is not None:
+        f.set_variation_by_axes([weight])
+    return sum(f.getlength(c) for c in text) + spacing * (len(text) - 1)
+
+
+cap_size, cap_sp, gap, star_r = 62, 24, 60, 22
+y1 = CY + 790
+w_navy = spaced_width(MONTSERRAT, cap_size, "NAVY", cap_sp, 600)
+w_mar = spaced_width(MONTSERRAT, cap_size, "MARINES", cap_sp, 600)
+total = w_navy + gap + 2 * star_r + gap + w_mar
+x0 = CX - total / 2
+add(f'<text x="{x0:.1f}" y="{y1}" font-family="Montserrat" font-weight="600" '
+    f'font-size="{cap_size}" letter-spacing="{cap_sp}" fill="{GOLD}">NAVY</text>')
+star(x0 + w_navy + gap + star_r, y1 - cap_size * 0.36, star_r)
+add(f'<text x="{x0 + w_navy + gap + 2 * star_r + gap:.1f}" y="{y1}" font-family="Montserrat" font-weight="600" '
+    f'font-size="{cap_size}" letter-spacing="{cap_sp}" fill="{GOLD}">MARINES</text>')
+
+wm_size, wm_sp = 34, 20
+w_wm = spaced_width(INTER_LIGHT, wm_size, "WORLD MONITOR", wm_sp)
+add(f'<text x="{CX - w_wm / 2:.1f}" y="{CY + 870}" font-family="Inter" font-weight="300" '
+    f'font-size="{wm_size}" letter-spacing="{wm_sp}" fill="#80838a">WORLD MONITOR</text>')
 add('</svg>')
 
 open(sys.argv[1] if len(sys.argv) > 1 else "wallpaper.svg", "w").write("\n".join(out))

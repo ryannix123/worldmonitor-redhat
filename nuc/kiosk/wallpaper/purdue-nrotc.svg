@@ -114,6 +114,8 @@
 <path d="M 26 -252 C 100 -262 158 -236 160 -194 C 162 -130 70 -70 0 -10 C -70 50 -150 70 -178 128 C -196 166 -186 196 -160 206" fill="none" stroke="#b39b6a" stroke-width="15" stroke-linecap="round"/>
 <path d="M 26 -252 C 100 -262 158 -236 160 -194 C 162 -130 70 -70 0 -10 C -70 50 -150 70 -178 128 C -196 166 -186 196 -160 206" fill="none" stroke="#EBD99F" stroke-width="15" stroke-linecap="butt" stroke-dasharray="6 10"/>
 </g>
-<text x="1920.0" y="1800.0" text-anchor="middle" font-family="Montserrat" font-weight="600" font-size="58" letter-spacing="26" fill="#CFB991">NAVY  ·  MARINE CORPS</text>
-<text x="1920.0" y="1880.0" text-anchor="middle" font-family="Inter" font-weight="300" font-size="34" letter-spacing="20" fill="#80838a">WORLD MONITOR</text>
+<text x="1487.8" y="1800.0" font-family="Montserrat" font-weight="600" font-size="62" letter-spacing="24" fill="#CFB991">NAVY</text>
+<polygon points="1824.7,1755.7 1830.1,1770.2 1845.6,1770.9 1833.5,1780.5 1837.6,1795.5 1824.7,1786.9 1811.7,1795.5 1815.9,1780.5 1803.7,1770.9 1819.2,1770.2" fill="#CFB991"/>
+<text x="1906.7" y="1800.0" font-family="Montserrat" font-weight="600" font-size="62" letter-spacing="24" fill="#CFB991">MARINES</text>
+<text x="1653.2" y="1880.0" font-family="Inter" font-weight="300" font-size="34" letter-spacing="20" fill="#80838a">WORLD MONITOR</text>
 </svg>
