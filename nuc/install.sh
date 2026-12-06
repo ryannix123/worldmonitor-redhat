@@ -217,10 +217,27 @@ if [ "$WITH_OPENCLAW" = 1 ]; then
   as_wm systemctl --user start openclaw.service
   as_wm systemctl --user enable --now openclaw-automations.service >/dev/null
 fi
-as_wm systemctl --user enable --now podman-auto-update.timer >/dev/null
+# User timers are enabled by writing the timers.target.wants link ourselves
+# instead of `systemctl --user enable`: on Fedora 45 (systemd + Podman 6.2)
+# enable fails for podman-auto-update.timer with "Unit …/timers.target.wants/
+# podman-auto-update.timer does not exist" even though the unit is installed.
+# The link is all enable would create; -sfn also repairs a stale one. A timer
+# that still will not start is a warning, not a reason to abandon the install.
+enable_user_timer() {  # enable_user_timer NAME.timer
+  local src="" d
+  for d in "$UDIR" /etc/systemd/user /usr/lib/systemd/user; do
+    [ -f "$d/$1" ] && { src="$d/$1"; break; }
+  done
+  [ -n "$src" ] || { warn "$1 not found — skipped"; return 0; }
+  install -d -o "$WM_USER" -g "$WM_USER" -m 755 "$UDIR/timers.target.wants"
+  ln -sfn "$src" "$UDIR/timers.target.wants/$1"
+  chown -h "$WM_USER:$WM_USER" "$UDIR/timers.target.wants/$1"
+  as_wm systemctl --user daemon-reload
+  as_wm systemctl --user start "$1" || warn "$1 did not start — check: systemctl --user status $1"
+}
 install -o "$WM_USER" -g "$WM_USER" -m 644 "$HERE/systemd/wm-image-prune.service" "$HERE/systemd/wm-image-prune.timer" "$UDIR/"
-as_wm systemctl --user daemon-reload
-as_wm systemctl --user enable --now wm-image-prune.timer >/dev/null
+enable_user_timer podman-auto-update.timer
+enable_user_timer wm-image-prune.timer
 
 # ---- 8. OS updates + weekly reboot -------------------------------------------
 log "Enabling automatic OS updates and the Sunday 04:30 reboot window"
