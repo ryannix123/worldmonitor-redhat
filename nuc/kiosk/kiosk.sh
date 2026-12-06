@@ -21,12 +21,21 @@
 #   KIOSK_BROWSER=brave|firefox
 #   KIOSK_URL='http://localhost:3000/?...'   optional; forces that view on
 #                                            every launch (see below)
+#   KIOSK_HOURS=06:00-19:00  KIOSK_DAYS=1-5  screen-on schedule (see below)
 CONF="$HOME/.config/worldmonitor/kiosk.conf"
 PAUSE="$HOME/.config/worldmonitor/kiosk.paused"
 PROFILE_BRAVE="$HOME/.wm-kiosk-brave"
 PROFILE_FIREFOX="$HOME/.wm-kiosk-profile"
 CHECK_EVERY="${KIOSK_CHECK_EVERY:-120}"   # seconds
 READER_MAX_AGE="${KIOSK_READER_MAX_AGE:-1200}"   # close reading windows after 20 min
+# Display schedule (burn-in and power): the screen stays on during office
+# hours and is switched off outside them. A mouse move or key press wakes it;
+# it goes back off after KIOSK_IDLE_OFF seconds of no input. KIOSK_DAYS is a
+# list of ISO weekdays (1=Mon … 7=Sun) and ranges, e.g. 1-5 or 1-5,7.
+# KIOSK_HOURS=always keeps the screen on around the clock. X11 only.
+KIOSK_HOURS="06:00-19:00"
+KIOSK_DAYS="1-5"
+KIOSK_IDLE_OFF=600
 
 # Default: the bare dashboard address, so the wall comes up the way it was
 # last left. World Monitor saves layer and time-window choices in the browser
@@ -118,6 +127,36 @@ close_stale_readers() {
   done
 }
 
+in_office_hours() {
+  [ "$KIOSK_HOURS" = always ] && return 0
+  local day now start end part lo hi ok=1
+  day=$(date +%u)
+  for part in ${KIOSK_DAYS//,/ }; do
+    lo=${part%-*}; hi=${part#*-}
+    [ "$day" -ge "$lo" ] && [ "$day" -le "$hi" ] && ok=0
+  done
+  [ "$ok" = 0 ] || return 1
+  now=$((10#$(date +%H%M)))
+  start=$((10#$(echo "${KIOSK_HOURS%-*}" | tr -d :)))
+  end=$((10#$(echo "${KIOSK_HOURS#*-}" | tr -d :)))
+  [ "$now" -ge "$start" ] && [ "$now" -lt "$end" ]
+}
+
+# Applied on every watchdog pass; the forced on/off happens only when the
+# schedule flips, so a touch outside hours keeps the screen awake until the
+# idle timer runs out.
+DISPLAY_STATE=""
+apply_display_schedule() {
+  [ -n "${DISPLAY:-}" ] && command -v xset >/dev/null 2>&1 || return 0
+  if in_office_hours; then
+    xset s off s noblank -dpms 2>/dev/null
+    [ "$DISPLAY_STATE" = on ] || { xset dpms force on 2>/dev/null; DISPLAY_STATE=on; }
+  else
+    xset s off +dpms dpms "$KIOSK_IDLE_OFF" "$KIOSK_IDLE_OFF" "$KIOSK_IDLE_OFF" 2>/dev/null
+    [ "$DISPLAY_STATE" = off ] || { xset dpms force off 2>/dev/null; DISPLAY_STATE=off; }
+  fi
+}
+
 case "${1:-}" in
   --open)   wall_is_open || open_wall; exit 0 ;;
   --pause)  touch "$PAUSE"; echo "Wall paused: it will not reopen until 'kiosk.sh --resume' or the World Monitor icon."; exit 0 ;;
@@ -130,16 +169,17 @@ esac
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/wm-kiosk.lock"
 flock -n 9 || exit 0
 
-# X11 (Cinnamon): turn off the X server's own screensaver and DPMS blanking,
-# which sit underneath the desktop's settings.
+# Keep the screen on while the stack comes up; the schedule takes over below.
 [ -n "${DISPLAY:-}" ] && command -v xset >/dev/null 2>&1 && xset s off -dpms s noblank 2>/dev/null
 
 until curl -fs -o /dev/null http://127.0.0.1:3000/; do sleep 3; done   # quiet: no log line per try
 sleep 5   # let the first panels populate before the screen lights up
 rm -f "$PAUSE"   # a fresh login always starts the wall
 open_wall
+apply_display_schedule
 while true; do
   sleep "$CHECK_EVERY"
+  apply_display_schedule
   [ -f "$PAUSE" ] && continue
   wall_is_open || open_wall
   close_stale_readers

@@ -132,9 +132,23 @@ DESK
   chown "$WM_USER:$WM_USER" "$d/worldmonitor-wall.desktop"; chmod 755 "$d/worldmonitor-wall.desktop"
 done
 
-# --- never blank, never lock, never sleep --------------------------------------
-# Both desktops' keys are set; a key this box does not have is skipped.
-runuser -u "$WM_USER" -- dbus-run-session -- sh -c '
+# --- desktop background ----------------------------------------------------------
+# Seen whenever the wall is closed. KIOSK_WALLPAPER=/path/to/image overrides
+# the kit's original Purdue NROTC emblem (kiosk/wallpaper/; generator and SVG
+# source alongside it); KIOSK_WALLPAPER=none leaves the background alone.
+WP_SRC="${KIOSK_WALLPAPER:-$(dirname "$0")/wallpaper/purdue-nrotc.png}"
+WP_URI=""
+if [ "$WP_SRC" != none ] && [ -f "$WP_SRC" ]; then
+  install -d -m 755 /usr/share/backgrounds/worldmonitor
+  install -m 644 "$WP_SRC" "/usr/share/backgrounds/worldmonitor/wall.${WP_SRC##*.}"
+  WP_URI="file:///usr/share/backgrounds/worldmonitor/wall.${WP_SRC##*.}"
+fi
+
+# --- never blank, never lock, never sleep (the display schedule in kiosk.sh
+# turns the screen off outside office hours instead) ------------------------------
+# Both desktops' keys are set; a key this box does not have is skipped. The
+# throwaway session bus is chatty on exit, hence 2>/dev/null.
+runuser -u "$WM_USER" -- env WP="$WP_URI" dbus-run-session -- sh -c '
   gs() { gsettings writable "$1" "$2" >/dev/null 2>&1 && gsettings set "$@"; true; }
   gs org.gnome.desktop.session idle-delay 0
   gs org.gnome.desktop.screensaver lock-enabled false
@@ -146,10 +160,18 @@ runuser -u "$WM_USER" -- dbus-run-session -- sh -c '
   gs org.cinnamon.settings-daemon.plugins.power sleep-display-ac 0
   gs org.cinnamon.settings-daemon.plugins.power sleep-inactive-ac-timeout 0
   gs org.cinnamon.settings-daemon.plugins.power lock-on-suspend false
-'
+  if [ -n "$WP" ]; then
+    gs org.cinnamon.desktop.background picture-uri "$WP"
+    gs org.cinnamon.desktop.background picture-options zoom
+    gs org.gnome.desktop.background picture-uri "$WP"
+    gs org.gnome.desktop.background picture-uri-dark "$WP"
+    gs org.gnome.desktop.background picture-options zoom
+  fi
+' 2>/dev/null
 systemctl set-default graphical.target >/dev/null
 echo
 echo "Kiosk: $KIOSK_DESKTOP desktop, $KIOSK_BROWSER browser, autologin as $WM_USER"
 echo "Kiosk configured. Reboot to start it:  sudo systemctl reboot"
 echo "Maintenance: $CFG/kiosk.sh --pause  (then Alt-F4);  --resume or the icon to bring it back"
 echo "Default view override (optional):     KIOSK_URL='...' in $CFG/kiosk.conf"
+echo "Screen on (office hours):             KIOSK_HOURS=06:00-19:00 KIOSK_DAYS=1-5 in $CFG/kiosk.conf"
