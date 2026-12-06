@@ -7,10 +7,12 @@
 # firefox), written by setup-kiosk.sh. Either way it runs from its own profile
 # directory, so the kiosk never touches the user's everyday browser profile.
 #
-# Pinned layout: 2D global map, 24h window, the "crisis desk" layers. Edit the
+# Pinned layout: global map, 7-day window (USNI fleet positions are weekly, so
+# a 24h window hides every carrier strike group), the "crisis desk" layers
+# plus military activity. Edit the
 # URL to change what the wall shows — build one in a normal browser, copy the
 # address bar, paste it here.
-KIOSK_URL='http://localhost:3000/?lat=20.0000&lon=0.0000&zoom=1.50&view=global&timeRange=24h&layers=conflicts%2Cbases%2Chotspots%2Csanctions%2Cweather%2Coutages'
+KIOSK_URL='http://localhost:3000/?lat=20.0000&lon=0.0000&zoom=1.50&view=global&timeRange=7d&layers=conflicts%2Cbases%2Chotspots%2Cmilitary%2Csanctions%2Cweather%2Coutages'
 
 # Second tab: the OpenClaw chat ("ask the wall"), only when OPENCLAW_UI=1 in
 # openclaw.env. Ctrl-Tab switches between the wall and the chat. The gateway
