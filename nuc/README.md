@@ -45,8 +45,12 @@ LightDM for Cinnamon), opens the dashboard full-screen in Brave **app mode**
 (no browser UI; a news story opens in its own normal window, close it and the
 wall is underneath; reading windows left open 20 minutes are closed), reopens
 the wall within 2 minutes if it gets closed, puts
-a **World Monitor** icon in the menu and on the desktop, and stops the screen
-blanking. For maintenance: `~/.config/worldmonitor/kiosk.sh --pause`, then
+a **World Monitor** icon in the menu and on the desktop, sets an original
+Purdue NROTC emblem as the desktop background (`kiosk/wallpaper/`,
+`KIOSK_WALLPAPER=` to use another image), and keeps the screen on during office
+hours only — weekdays 06:00–19:00 by default (`KIOSK_HOURS`, `KIOSK_DAYS` in
+`kiosk.conf`); outside them the screen is off, a mouse move wakes it, and it
+sleeps again after 10 idle minutes. That schedule is the burn-in protection. For maintenance: `~/.config/worldmonitor/kiosk.sh --pause`, then
 Alt-F4; the icon or `--resume` brings the wall back.
 
 ## What's in here
