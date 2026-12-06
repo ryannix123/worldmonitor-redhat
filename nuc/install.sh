@@ -6,14 +6,14 @@
 #
 #   sudo ./install.sh                     # prompts for the OpenRouter key + optional keys
 #   sudo ./install.sh --env /path/.env    # reuse an existing podman/.env
-#   sudo ./install.sh --no-openclaw       # skip the "ask the wall" agent entirely
+#   sudo ./install.sh --with-openclaw     # also install the "ask the wall" agent (off by default)
 #
 # What it sets up:
 #   * an unprivileged service user `wm` (rootless containers, no root daemon)
 #   * the five World Monitor containers as systemd user units (Quadlet),
 #     started at boot with no login required (loginctl linger)
-#   * the OpenClaw agent (sixth unit): hourly SITREP from the MCP server, and a
-#     chat tab on the wall once OPENCLAW_UI=1 in openclaw.env (default 0)
+#   * optionally (--with-openclaw) the OpenClaw agent: hourly SITREP from the
+#     MCP server, and a chat tab on the wall once OPENCLAW_UI=1 in openclaw.env
 #   * podman-auto-update: nightly pull of new images with automatic rollback
 #     if an updated container fails its healthcheck
 #   * dnf-automatic for OS security updates + a weekly reboot window
@@ -27,7 +27,7 @@ WM_USER=wm
 HOSTNAME_NEW=wm-armory
 TZ_NEW=America/Indiana/Indianapolis
 ENV_SRC=""
-WITH_OPENCLAW=1
+WITH_OPENCLAW=0
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 log()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
@@ -40,7 +40,8 @@ while [ $# -gt 0 ]; do
     --user) WM_USER="$2"; shift 2 ;;
     --hostname) HOSTNAME_NEW="$2"; shift 2 ;;
     --tz) TZ_NEW="$2"; shift 2 ;;
-    --no-openclaw) WITH_OPENCLAW=0; shift ;;
+    --with-openclaw) WITH_OPENCLAW=1; shift ;;
+    --no-openclaw) WITH_OPENCLAW=0; shift ;;   # the default; kept for old notes
     -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) die "unknown flag: $1" ;;
   esac
@@ -115,6 +116,11 @@ if [ "$WITH_OPENCLAW" = 1 ]; then
   install -o "$WM_USER" -g "$WM_USER" -m 644 "$HERE/openclaw/skills/worldmonitor-sitrep/SKILL.md" "$CFG/openclaw/skills/worldmonitor-sitrep/"
   install -o "$WM_USER" -g "$WM_USER" -m 644 "$HERE/systemd/openclaw-automations.service" "$UDIR/"
 else
+  # Not wanted (the default): take down anything an earlier --with-openclaw
+  # run left behind. openclaw.env and the two volumes are kept for later.
+  as_wm systemctl --user disable --now openclaw-automations.service >/dev/null 2>&1 || true
+  as_wm systemctl --user stop openclaw.service >/dev/null 2>&1 || true
+  as_wm podman rmi -i quay.io/ryan_nix/openclaw-openshift:latest >/dev/null 2>&1 || true
   rm -f "$QDIR/openclaw.container" "$QDIR/openclaw-config.volume" "$QDIR/openclaw-workspace.volume" "$UDIR/openclaw-automations.service"
 fi
 
@@ -205,6 +211,7 @@ for img in $IMAGES; do
 done
 log "Starting the stack"
 as_wm systemctl --user daemon-reload
+as_wm systemctl --user reset-failed >/dev/null 2>&1 || true
 as_wm systemctl --user start worldmonitor.service seeders.service
 if [ "$WITH_OPENCLAW" = 1 ]; then
   as_wm systemctl --user start openclaw.service

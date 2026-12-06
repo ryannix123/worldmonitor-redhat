@@ -1,6 +1,6 @@
 {
   "worldmonitor": {
-    "url": "http://worldmonitor:3000/api/mcp",
+    "url": "http://worldmonitor:8080/api/mcp",
     "transport": "streamable-http",
     "headerName": "X-WorldMonitor-Key",
     "keyEnv": "OPENCLAW_MCP_KEY_WORLDMONITOR",
