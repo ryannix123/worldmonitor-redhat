@@ -81,8 +81,12 @@ loginctl enable-linger "$WM_USER"
 # The user's systemd instance starts with linger; wait for its bus.
 for _ in $(seq 1 30); do [ -S "/run/user/$WM_UID/bus" ] && break; sleep 1; done
 [ -S "/run/user/$WM_UID/bus" ] || die "user manager for $WM_USER did not start"
-as_wm() { runuser -u "$WM_USER" -- env XDG_RUNTIME_DIR="/run/user/$WM_UID" \
-          DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$WM_UID/bus" "$@"; }
+# Run from $WM_HOME, not the caller's directory: rootless podman re-execs into
+# its user namespace and must chdir to the current directory, which fails when
+# the repo lives in another user's 0700 home ("cannot chdir ... Permission
+# denied / Error: setting up the process"). The subshell keeps our own cwd.
+as_wm() ( cd "$WM_HOME" && runuser -u "$WM_USER" -- env XDG_RUNTIME_DIR="/run/user/$WM_UID" \
+          DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$WM_UID/bus" "$@" )
 
 # ---- 4. firewall ------------------------------------------------------------
 if systemctl is-active -q firewalld; then
@@ -239,7 +243,7 @@ cat <<REPORT
   seed pass (~15–20 min). Status any time:
 
     sudo -u $WM_USER XDG_RUNTIME_DIR=/run/user/$WM_UID systemctl --user status worldmonitor ais-relay redis-rest redis seeders
-    sudo -u $WM_USER XDG_RUNTIME_DIR=/run/user/$WM_UID podman auto-update --dry-run   # what tonight would pull
+    cd / && sudo -u $WM_USER XDG_RUNTIME_DIR=/run/user/$WM_UID podman auto-update --dry-run   # what tonight would pull
 
   Keys live in: $ENV_FILE  (edit, then: systemctl --user restart worldmonitor seeders)
   Optional wall-display mode:  sudo ./kiosk/setup-kiosk.sh
@@ -250,7 +254,7 @@ if [ "$WITH_OPENCLAW" = 1 ]; then cat <<REPORT
   set OPENCLAW_UI=1 in $OC_ENV and restart the kiosk session (or reboot).
   Control UI on this box only:  http://localhost:18789/?token=<OPENCLAW_GATEWAY_TOKEN from $OC_ENV>
   If the UI asks to pair this browser the first time, approve it with:
-    sudo -u $WM_USER XDG_RUNTIME_DIR=/run/user/$WM_UID podman exec openclaw node dist/index.js devices list
-    sudo -u $WM_USER XDG_RUNTIME_DIR=/run/user/$WM_UID podman exec openclaw node dist/index.js devices approve <id>
+    cd / && sudo -u $WM_USER XDG_RUNTIME_DIR=/run/user/$WM_UID podman exec openclaw node dist/index.js devices list
+    cd / && sudo -u $WM_USER XDG_RUNTIME_DIR=/run/user/$WM_UID podman exec openclaw node dist/index.js devices approve <id>
 REPORT
 fi
