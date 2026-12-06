@@ -1,7 +1,11 @@
 #!/bin/bash
-# Launched by GNOME autostart for the `wm` user. Waits for the local stack to
-# answer, then opens Firefox full-screen in kiosk mode. If Firefox ever exits
+# Launched by GNOME autostart for the kiosk user. Waits for the local stack to
+# answer, then opens the browser full-screen in kiosk mode. If it ever exits
 # (crash, someone hits Alt-F4), it relaunches after 5s.
+#
+# Browser: KIOSK_BROWSER in ~/.config/worldmonitor/kiosk.conf (brave or
+# firefox), written by setup-kiosk.sh. Either way it runs from its own profile
+# directory, so the kiosk never touches the user's everyday browser profile.
 #
 # Pinned layout: 2D global map, 24h window, the "crisis desk" layers. Edit the
 # URL to change what the wall shows — build one in a normal browser, copy the
@@ -18,10 +22,28 @@ if [ -f "$OC_ENV" ] && grep -qE '^OPENCLAW_UI=1' "$OC_ENV"; then
   [ -n "$TOKEN" ] && CHAT_URL="http://localhost:18789/?token=$TOKEN"
 fi
 
+KIOSK_BROWSER=firefox
+[ -f "$HOME/.config/worldmonitor/kiosk.conf" ] && . "$HOME/.config/worldmonitor/kiosk.conf"
+
+launch() {
+  case "$KIOSK_BROWSER" in
+    brave)
+      # Chromium flags: no first-run/onboarding, no "restore pages?" bubble
+      # after a power cut, no keyring prompt for the throwaway profile.
+      set -- --kiosk --user-data-dir="$HOME/.wm-kiosk-brave" --no-first-run \
+             --no-default-browser-check --noerrdialogs --hide-crash-restore-bubble \
+             --disable-session-crashed-bubble --password-store=basic "$@"
+      if command -v brave-browser >/dev/null 2>&1; then brave-browser "$@"
+      else flatpak run com.brave.Browser "$@"; fi ;;
+    *)
+      firefox --kiosk --no-remote --profile "$HOME/.wm-kiosk-profile" "$@" ;;
+  esac
+}
+
 until curl -fsS -o /dev/null http://127.0.0.1:3000/; do sleep 3; done
 sleep 5   # let the first panels populate before the screen lights up
 while true; do
   # shellcheck disable=SC2086
-  firefox --kiosk --no-remote --profile "$HOME/.wm-kiosk-profile" "$KIOSK_URL" $CHAT_URL
+  launch "$KIOSK_URL" $CHAT_URL
   sleep 5
 done
