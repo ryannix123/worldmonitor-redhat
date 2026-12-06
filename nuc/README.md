@@ -119,7 +119,7 @@ automatically). The Sunday reboot picks up kernels.
 To see what tonight would do without doing it:
 
 ```bash
-sudo -u wm XDG_RUNTIME_DIR=/run/user/$(id -u wm) podman auto-update --dry-run
+cd / && sudo -u wm XDG_RUNTIME_DIR=/run/user/$(id -u wm) podman auto-update --dry-run
 ```
 
 ## Day-2 commands
@@ -128,6 +128,7 @@ All as the `wm` user's systemd instance (the `sudo -u wm XDG_RUNTIME_DIR=…`
 prefix is what makes `systemctl --user` work from a root shell):
 
 ```bash
+cd /    # podman (as wm) must be able to enter the current directory
 WM='sudo -u wm XDG_RUNTIME_DIR=/run/user/'$(id -u wm)
 $WM systemctl --user status worldmonitor ais-relay redis-rest redis seeders openclaw
 $WM podman logs --tail 50 worldmonitor
