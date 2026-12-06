@@ -293,7 +293,7 @@ services:
         # each). Each gets 120 s at most; one without its API key just reports SKIP.
         # The full pass below runs them again in their normal place. Override the
         # list with SEED_PRIORITY="seed-a seed-b ...", or SEED_PRIORITY=none.
-        PRIORITY_SEEDERS="$${SEED_PRIORITY:-seed-security-advisories seed-ucdp-events seed-unrest-events seed-gdelt-intel seed-cross-strait-activity seed-military-flights seed-earthquakes seed-internet-outages seed-natural-events seed-weather-alerts seed-cyber-threats seed-insights seed-correlation seed-market-quotes seed-market-breadth seed-fear-greed seed-earnings-calendar seed-economic-calendar seed-sector-heatmap seed-commodity-quotes seed-crypto-quotes}"
+        PRIORITY_SEEDERS="$${SEED_PRIORITY:-seed-security-advisories seed-ucdp-events seed-unrest-events seed-gdelt-bulk-materializer seed-cross-strait-activity seed-military-flights seed-earthquakes seed-internet-outages seed-natural-events seed-weather-alerts seed-cyber-threats seed-insights seed-correlation seed-market-quotes seed-market-breadth seed-fear-greed seed-earnings-calendar seed-economic-calendar seed-sector-heatmap seed-commodity-quotes seed-crypto-quotes}"
         priority_pass() {
           [ "$$PRIORITY_SEEDERS" = "none" ] && return 0
           echo "[seeders] priority pass: $$PRIORITY_SEEDERS"
