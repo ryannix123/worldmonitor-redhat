@@ -146,8 +146,11 @@ $WM podman auto-update                                # update right now
 
 **Change or add API keys:** edit `~wm/.config/worldmonitor/.env`, then restart
 `worldmonitor` and `seeders`. **Change what the wall shows:** change it on the
-wall itself (the dashboard remembers the time window and layers), or set
-`KIOSK_URL='…'` in `~/.config/worldmonitor/kiosk.conf` for a fresh profile.
+wall itself — the dashboard remembers the time window and layers across
+reboots. (Use **7d**: USNI's carrier positions are weekly.) To force a fixed
+view on every launch instead, set `KIOSK_URL='…'` in
+`~/.config/worldmonitor/kiosk.conf`; note that a `layers=` URL overrides the
+wall's own choices each time.
 
 **Roll back by hand** (rare — auto-update already does this on failure):
 `$WM podman auto-update --rollback` isn't a thing, but every build is also

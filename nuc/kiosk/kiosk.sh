@@ -18,19 +18,22 @@
 # Settings live in ~/.config/worldmonitor/kiosk.conf (written by
 # setup-kiosk.sh, which leaves lines it does not own alone):
 #   KIOSK_BROWSER=brave|firefox
-#   KIOSK_URL='http://localhost:3000/?...'   optional; overrides the default
-# The dashboard also remembers view changes made on the wall (time window,
-# layers) in its own profile, and those win over the URL after the first run.
+#   KIOSK_URL='http://localhost:3000/?...'   optional; forces that view on
+#                                            every launch (see below)
 CONF="$HOME/.config/worldmonitor/kiosk.conf"
 PAUSE="$HOME/.config/worldmonitor/kiosk.paused"
 PROFILE_BRAVE="$HOME/.wm-kiosk-brave"
 PROFILE_FIREFOX="$HOME/.wm-kiosk-profile"
 CHECK_EVERY="${KIOSK_CHECK_EVERY:-120}"   # seconds
 
-# Default view: global map, 7-day window (USNI fleet positions are weekly, so
-# a 24h window hides every carrier strike group), the "crisis desk" layers
-# plus military activity.
-KIOSK_URL='http://localhost:3000/?lat=20.0000&lon=0.0000&zoom=1.50&view=global&timeRange=7d&layers=conflicts%2Cbases%2Chotspots%2Cmilitary%2Csanctions%2Cweather%2Coutages'
+# Default: the bare dashboard address, so the wall comes up the way it was
+# last left. World Monitor saves layer and time-window choices in the browser
+# profile, but a ?layers=… URL overrides them for that load without saving —
+# so a pinned URL would undo every change made on the wall at each reboot.
+# Set the view once on the wall instead (e.g. 7d so USNI's weekly carrier
+# positions show, and the Military layer). To force a fixed view on every
+# launch anyway, set KIOSK_URL='…' in kiosk.conf.
+KIOSK_URL='http://localhost:3000/'
 KIOSK_BROWSER=firefox
 # shellcheck disable=SC1090
 [ -f "$CONF" ] && . "$CONF"
