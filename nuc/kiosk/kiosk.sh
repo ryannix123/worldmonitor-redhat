@@ -40,6 +40,10 @@ launch() {
   esac
 }
 
+# X11 (Cinnamon): turn off the X server's own screensaver and DPMS blanking,
+# which sit underneath the desktop's settings.
+[ -n "${DISPLAY:-}" ] && command -v xset >/dev/null 2>&1 && xset s off -dpms s noblank 2>/dev/null
+
 until curl -fsS -o /dev/null http://127.0.0.1:3000/; do sleep 3; done
 sleep 5   # let the first panels populate before the screen lights up
 while true; do
