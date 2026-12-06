@@ -2,7 +2,8 @@
 # Secrets (OPENROUTER_API_KEY, WM_SESSION_SECRET, WORLDMONITOR_VALID_KEYS,
 # RELAY_SHARED_SECRET, UPSTASH_REDIS_REST_TOKEN) come from .env; the non-secret
 # settings below are copied verbatim from podman/compose.local.yml.
-# The image's own HEALTHCHECK (/api/sidecar-health through nginx) is used.
+# Healthcheck (/api/sidecar-health through nginx) is declared below: the image
+# is OCI-format, so its Containerfile HEALTHCHECK is not carried over.
 [Unit]
 Description=World Monitor — dashboard
 Requires=redis-rest.service ais-relay.service
@@ -36,6 +37,10 @@ Environment=LOCAL_API_MODE=docker
 Environment=LOCAL_API_CLOUD_FALLBACK=false
 # --- Relay connection ---
 Environment=WS_RELAY_URL=http://ais-relay:3004
+HealthCmd=/usr/bin/node -e "fetch('http://127.0.0.1:8080/api/sidecar-health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+HealthInterval=30s
+HealthStartPeriod=45s
+HealthRetries=3
 Notify=healthy
 
 [Service]
