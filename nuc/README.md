@@ -39,8 +39,14 @@ Then open `http://wm-armory.local:3000` from any machine on the LAN (or
 take 2–3 minutes; market/economic panels fill after the first seed pass
 (15–20 min).
 
-For a wall display, also run `sudo ./kiosk/setup-kiosk.sh` — GNOME auto-login,
-Firefox in kiosk mode, screen never blanks. (Needs Fedora Workstation.)
+For a wall display, also run `sudo ./kiosk/setup-kiosk.sh` (add `WM_USER=sadmin`
+if the stack runs under that account). It sets up auto-login (GDM for GNOME,
+LightDM for Cinnamon), opens the dashboard full-screen in Brave **app mode**
+(no browser UI; a news story opens in its own normal window, close it and the
+wall is underneath), reopens the wall within 2 minutes if it gets closed, puts
+a **World Monitor** icon in the menu and on the desktop, and stops the screen
+blanking. For maintenance: `~/.config/worldmonitor/kiosk.sh --pause`, then
+Alt-F4; the icon or `--resume` brings the wall back.
 
 ## What's in here
 
@@ -54,7 +60,7 @@ Firefox in kiosk mode, screen never blanks. (Needs Fedora Workstation.)
 | `systemd/podman-auto-update.timer.override.conf` | pull schedule: 05:00 local |
 | `systemd/wm-weekly-reboot.*` | Sunday 04:30 reboot (kernel updates, browser memory) |
 | `systemd/wm-image-prune.*` | Sunday 04:00 `podman image prune -f` — auto-update never deletes the images it replaces |
-| `kiosk/` | optional wall-display mode (two tabs when the chat is on: Ctrl-Tab) |
+| `kiosk/` | optional wall display: Brave app mode + 2-minute watchdog (chat opens as a second window when it is on) |
 | `quadlet/openclaw.container`, `openclaw/` | the "ask the wall" agent: hourly SITREP from the MCP server, optional chat tab — see below |
 | `systemd/openclaw-automations.service` | registers the SITREP job against the gateway on every boot |
 | `OFFICE-CARD.md` | one page to print and leave next to the box |
@@ -139,8 +145,9 @@ $WM podman auto-update                                # update right now
 ```
 
 **Change or add API keys:** edit `~wm/.config/worldmonitor/.env`, then restart
-`worldmonitor` and `seeders`. **Change what the wall shows:** edit `KIOSK_URL`
-in `~wm/.config/worldmonitor/kiosk.sh`.
+`worldmonitor` and `seeders`. **Change what the wall shows:** change it on the
+wall itself (the dashboard remembers the time window and layers), or set
+`KIOSK_URL='…'` in `~/.config/worldmonitor/kiosk.conf` for a fresh profile.
 
 **Roll back by hand** (rare — auto-update already does this on failure):
 `$WM podman auto-update --rollback` isn't a thing, but every build is also
