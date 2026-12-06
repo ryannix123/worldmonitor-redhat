@@ -37,6 +37,9 @@ Environment=LOCAL_API_MODE=docker
 Environment=LOCAL_API_CLOUD_FALLBACK=false
 # --- Relay connection ---
 Environment=WS_RELAY_URL=http://ais-relay:3004
+# --- Digest budget (self-hosted; see compose.local.yml) ---
+Environment=DIGEST_RESPONSE_LIMIT_MS=75000
+Environment=DIGEST_ADOPTION_BUDGET_MS=30000
 HealthCmd=/usr/bin/node -e "fetch('http://127.0.0.1:8080/api/sidecar-health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 HealthInterval=30s
 HealthStartPeriod=45s
