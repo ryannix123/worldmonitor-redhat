@@ -66,7 +66,7 @@ Alt-F4; the icon or `--resume` brings the wall back.
 | `systemd/wm-weekly-reboot.*` | Sunday 04:30 reboot (kernel updates, browser memory) |
 | `systemd/wm-image-prune.*` | Sunday 04:00 `podman image prune -f` — auto-update never deletes the images it replaces |
 | `kiosk/` | optional wall display: Brave app mode + 2-minute watchdog (chat opens as a second window when it is on) |
-| `quadlet/openclaw.container`, `openclaw/` | the "ask the wall" agent: hourly SITREP from the MCP server, optional chat tab — see below |
+| `quadlet/openclaw.container`, `openclaw/` | the "ask the wall" agent: hourly SITREP and the dashboard's Ask button — see below |
 | `systemd/openclaw-automations.service` | registers the SITREP job against the gateway on every boot |
 | `OFFICE-CARD.md` | one page to print and leave next to the box |
 
@@ -82,11 +82,14 @@ server over the private Podman network, and does two things:
    (same prompt and skill as the OpenShift project). It keeps the previous
    run's snapshot in the workspace volume so "what changed" is a real diff.
    Runs whether or not anyone is looking.
-2. **Chat tab on the wall**, off by default. Set `OPENCLAW_UI=1` in
-   `~wm/.config/worldmonitor/openclaw.env` and restart the kiosk session; the
-   wall becomes two Firefox tabs, Ctrl-Tab between them. Someone at the
-   conference-table keyboard can ask "what changed in the Red Sea since
-   yesterday" and get an answer with the tool calls as citations.
+2. **The dashboard's Ask button** (bottom-right, or Ctrl-/). It replaces
+   upstream's Pro-only WM Analyst: a panel over the wall where someone can ask
+   "what changed in the Red Sea since yesterday" and get a streamed answer
+   built from the live MCP tools, with sources. The browser talks only to the
+   dashboard's own `/ask/` path; nginx adds the OpenClaw gateway token, allows
+   only `POST /v1/chat/completions`, and rate-limits to 6 questions a minute
+   (`WM_ASK_RATE`). The conversation is forgotten after 5 idle minutes.
+   Without OpenClaw the button simply doesn't appear.
 
 What makes it safe to leave in an office:
 

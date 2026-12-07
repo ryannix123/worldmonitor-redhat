@@ -83,6 +83,68 @@ unset _wm_session_secret
 # nginx starts; the file is written to /tmp, which is already writable.
 node /app/render-nginx-realip.mjs
 
+# --- "Ask" overlay → OpenClaw ------------------------------------------------
+# nginx.conf includes two files rendered here (see containers/wm-ask/):
+#   /tmp/nginx-ask-http.conf    rate-limit zone (http level)
+#   /tmp/nginx-ask-server.conf  the /ask/ routes (server level)
+# Wired up only when both are set:
+#   WM_ASK_UPSTREAM  OpenClaw gateway base URL, e.g. http://openclaw:18789
+#   WM_ASK_TOKEN     its gateway token. OpenClaw treats it as full operator
+#                    access, so nginx adds it here and the browser never sees it;
+#                    only POST /v1/chat/completions is reachable through /ask/.
+#   WM_ASK_RATE      optional, nginx rate (default 6r/m), shared by all callers
+#                    on a kiosk (they all come from one address)
+# Otherwise /ask/ answers 404 and the page shows no Ask button.
+ASK_HTTP=/tmp/nginx-ask-http.conf
+ASK_SERVER=/tmp/nginx-ask-server.conf
+: > "$ASK_HTTP"
+printf '%s\n' 'location ^~ /ask/ { return 404; }' > "$ASK_SERVER"
+if [ -n "${WM_ASK_UPSTREAM:-}" ] && [ -n "${WM_ASK_TOKEN:-}" ]; then
+  # Both values land in nginx.conf, so accept only plain shapes.
+  if ! printf '%s' "$WM_ASK_UPSTREAM" | grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]+)?$'; then
+    log "WM_ASK_UPSTREAM is not a bare http(s)://host[:port] URL; Ask overlay disabled"
+  elif ! printf '%s' "$WM_ASK_TOKEN" | grep -Eq '^[A-Za-z0-9._~+/=-]{16,}$'; then
+    log "WM_ASK_TOKEN has unexpected characters; Ask overlay disabled"
+  elif ! printf '%s' "${WM_ASK_RATE:-6r/m}" | grep -Eq '^[0-9]+r/[sm]$'; then
+    log "WM_ASK_RATE must look like 6r/m; Ask overlay disabled"
+  else
+    # Resolve the upstream per request (it may start after us, or move), with
+    # the container's own DNS server; IPv6 servers need brackets for nginx.
+    NS="$(awk '/^nameserver/{print $2; exit}' /etc/resolv.conf)"
+    case "$NS" in *:*) NS="[$NS]" ;; esac
+    printf 'limit_req_zone $server_port zone=wm_ask:1m rate=%s;\n' "${WM_ASK_RATE:-6r/m}" > "$ASK_HTTP"
+    cat > "$ASK_SERVER" <<ASKCONF
+location = /ask/health {
+  add_header Cache-Control "no-store" always;
+  return 204;
+}
+location = /ask/v1/chat/completions {
+  limit_except POST { deny all; }
+  limit_req zone=wm_ask burst=3 nodelay;
+  limit_req_status 429;
+  client_max_body_size 32k;
+  resolver ${NS:-127.0.0.11} valid=30s;
+  set \$wm_ask_upstream ${WM_ASK_UPSTREAM};
+  proxy_pass \$wm_ask_upstream/v1/chat/completions;
+  proxy_http_version 1.1;
+  proxy_set_header Authorization "Bearer ${WM_ASK_TOKEN}";
+  proxy_set_header Cookie "";
+  proxy_set_header Origin "";
+  proxy_set_header X-Forwarded-For \$remote_addr;
+  # Stream tokens as they arrive (SSE).
+  proxy_buffering off;
+  proxy_cache off;
+  proxy_read_timeout 300s;
+  proxy_send_timeout 60s;
+  add_header X-Accel-Buffering "no" always;
+  add_header Cache-Control "no-store" always;
+}
+location ^~ /ask/ { return 404; }
+ASKCONF
+    log "Ask overlay: /ask/ -> ${WM_ASK_UPSTREAM} (rate ${WM_ASK_RATE:-6r/m})"
+  fi
+fi
+
 # --- nginx config -----------------------------------------------------------
 # Only these two are substituted. A bare `envsubst` with no argument would
 # expand every $var in the file and destroy nginx's own $remote_addr,

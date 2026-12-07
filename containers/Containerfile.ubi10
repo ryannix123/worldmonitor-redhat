@@ -118,6 +118,15 @@ RUN npm run build:crawlable-corpus || echo "WARN: build:crawlable-corpus unavail
 # These ARE load-bearing — a failure here must fail the build.
 RUN npx tsc && npx vite build
 
+# "Ask" overlay (containers/wm-ask/): replaces upstream's Pro-only WM Analyst
+# with an analyst backed by this install's own OpenClaw agent. Adds
+# dist/wm-ask.js, loads it from dashboard.html with the page's static CSP
+# nonce, and gives docker/nginx.conf two includes the entrypoint renders at
+# start (/ask/ proxy + rate limit, or a 404 when no agent is configured).
+# Guarded: exits 1 if any anchor moved. The runtime stage copies the patched
+# nginx.conf from this stage.
+RUN node containers/wm-ask/inject.mjs
+
 # ── Stage 2: Runtime dependencies ───────────────────────────────────────────
 FROM ${NODE_BUILDER} AS runtime-deps
 
@@ -187,7 +196,8 @@ COPY --from=builder /build/dist /usr/share/nginx/html
 # they already are.
 ENV LOCAL_API_RESOURCE_DIR=/app
 
-COPY docker/nginx.conf /etc/nginx/nginx.conf.template
+# Patched in the builder stage (wm-ask includes), so taken from there.
+COPY --from=builder /build/docker/nginx.conf /etc/nginx/nginx.conf.template
 # --- SRH path-style Redis GET compatibility ---------------------------------
 # readCachedJson() reads Redis with a PATH-style request:
 #     fetch(`${UPSTASH_REDIS_REST_URL}/get/${encodeURIComponent(key)}`)

@@ -201,8 +201,22 @@ if [ "$WITH_OPENCLAW" = 1 ]; then
   [ -n "$(ocget OPENCLAW_OPENAI_API_KEY)" ] || ocset OPENCLAW_OPENAI_API_KEY "$(getvar OPENROUTER_API_KEY)"
   # The MCP spec is one line of JSON in the env file (Quadlet has no file refs).
   ocset OPENCLAW_MCP_SERVERS "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])),separators=(",",":")))' "$HERE/openclaw/mcp-servers.json")"
+  # The dashboard's "Ask" overlay talks to OpenClaw's OpenAI-compatible API
+  # through the app's nginx, which holds the gateway token (never the browser).
+  ocset OPENCLAW_HTTP_CHAT_COMPLETIONS 1
   chown "$WM_USER:$WM_USER" "$OC_ENV"; chmod 600 "$OC_ENV"
 fi
+# Ask overlay wiring for the dashboard container: on with OpenClaw, off without.
+ASK_BEFORE="$(getvar WM_ASK_UPSTREAM)|$(getvar WM_ASK_TOKEN)"
+if [ "$WITH_OPENCLAW" = 1 ]; then
+  setvar WM_ASK_UPSTREAM "http://openclaw:18789"
+  setvar WM_ASK_TOKEN "$(ocget OPENCLAW_GATEWAY_TOKEN)"
+else
+  setvar WM_ASK_UPSTREAM ""
+  setvar WM_ASK_TOKEN ""
+fi
+ASK_CHANGED=0
+[ "$ASK_BEFORE" = "$(getvar WM_ASK_UPSTREAM)|$(getvar WM_ASK_TOKEN)" ] || ASK_CHANGED=1
 
 # ---- 7. pull + start ----------------------------------------------------------
 log "Pulling images as $WM_USER (first time only — a few minutes)"
@@ -218,6 +232,8 @@ log "Starting the stack"
 as_wm systemctl --user daemon-reload
 as_wm systemctl --user reset-failed >/dev/null 2>&1 || true
 as_wm systemctl --user start worldmonitor.service seeders.service
+# A running dashboard only reads WM_ASK_* at start.
+[ "$ASK_CHANGED" = 1 ] && as_wm systemctl --user restart worldmonitor.service
 if [ "$WITH_OPENCLAW" = 1 ]; then
   as_wm systemctl --user start openclaw.service
   as_wm systemctl --user enable --now openclaw-automations.service >/dev/null
