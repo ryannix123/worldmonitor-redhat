@@ -63,7 +63,10 @@ spec:
                   .catch(function (e) {
                   if (attempt < 2) { console.log("[digest-warm] " + e.message + ", retrying in 20s");
                   return new Promise(function (done) { setTimeout(done, 20000); }).then(function () { return warm(attempt + 1); }); }
-                  console.log("[digest-warm] " + e.message + " after retry, giving up"); process.exitCode = 1; }); }
+                  if (/^HTTP 4\d\d$/.test(e.message) && e.message !== "HTTP 429") {
+                  console.log("[digest-warm] " + e.message + " after retry: configuration problem (key or route), failing");
+                  process.exitCode = 1; return; }
+                  console.log("[digest-warm] " + e.message + " after retry: dashboard still warming up, next run in 10 min"); }); }
                   warm(1);
               env:
                 - name: API_BASE_URL
