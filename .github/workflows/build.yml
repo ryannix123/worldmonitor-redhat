@@ -119,7 +119,8 @@ jobs:
           # be — a missing Containerfile should say so, not surface later as a
           # confusing `cp: cannot stat`.
           for f in containers/Containerfile.ubi10 containers/entrypoint.sh \
-                   containers/patch-country-overrides.mjs; do
+                   containers/patch-country-overrides.mjs \
+                   containers/wm-ask/inject.mjs containers/wm-ask/wm-ask.js; do
             [ -f "$REPO/$f" ] || { echo "::error::missing $f in repo checkout"; ls -la "$REPO"; exit 1; }
           done
 
@@ -173,6 +174,8 @@ jobs:
              "$REPO/containers/entrypoint.sh" \
              "$REPO/containers/patch-country-overrides.mjs" \
              "$RUNNER_TEMP/upstream/containers/"
+          # The "Ask" overlay (run by the Containerfile after vite build).
+          cp -r "$REPO/containers/wm-ask" "$RUNNER_TEMP/upstream/containers/"
           # A COPY source that exists in the tree but is excluded by upstream's
           # .dockerignore fails `podman build` (exit 125) before any RUN step —
           # .npmrc did exactly this on 2026-10-04. Check every explicit COPY
