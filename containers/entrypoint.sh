@@ -112,6 +112,18 @@ if [ -n "${WM_ASK_UPSTREAM:-}" ] && [ -n "${WM_ASK_TOKEN:-}" ]; then
     # the container's own DNS server; IPv6 servers need brackets for nginx.
     NS="$(awk '/^nameserver/{print $2; exit}' /etc/resolv.conf)"
     case "$NS" in *:*) NS="[$NS]" ;; esac
+    # nginx's resolver ignores resolv.conf's search list, so a short service
+    # name ("openclaw") would never resolve. Qualify it with the first search
+    # domain: <ns>.svc.cluster.local on OpenShift, dns.podman under Podman.
+    ASK_URL="$WM_ASK_UPSTREAM"
+    ASK_HOST="${ASK_URL#*://}"; ASK_HOST="${ASK_HOST%%:*}"
+    case "$ASK_HOST" in
+      *.*) ;;
+      *) DOM="$(awk '/^search/{print $2; exit}' /etc/resolv.conf)"
+         if [ -n "$DOM" ]; then
+           ASK_URL="${ASK_URL%%://*}://${ASK_HOST}.${DOM}${ASK_URL#*://${ASK_HOST}}"
+         fi ;;
+    esac
     printf 'limit_req_zone $server_port zone=wm_ask:1m rate=%s;\n' "${WM_ASK_RATE:-6r/m}" > "$ASK_HTTP"
     cat > "$ASK_SERVER" <<ASKCONF
 location = /ask/health {
@@ -124,7 +136,7 @@ location = /ask/v1/chat/completions {
   limit_req_status 429;
   client_max_body_size 32k;
   resolver ${NS:-127.0.0.11} valid=30s;
-  set \$wm_ask_upstream ${WM_ASK_UPSTREAM};
+  set \$wm_ask_upstream ${ASK_URL};
   proxy_pass \$wm_ask_upstream/v1/chat/completions;
   proxy_http_version 1.1;
   proxy_set_header Authorization "Bearer ${WM_ASK_TOKEN}";
@@ -141,7 +153,7 @@ location = /ask/v1/chat/completions {
 }
 location ^~ /ask/ { return 404; }
 ASKCONF
-    log "Ask overlay: /ask/ -> ${WM_ASK_UPSTREAM} (rate ${WM_ASK_RATE:-6r/m})"
+    log "Ask overlay: /ask/ -> ${ASK_URL} (rate ${WM_ASK_RATE:-6r/m})"
   fi
 fi
 
