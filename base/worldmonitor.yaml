@@ -86,11 +86,13 @@ spec:
             # The app validates the relay's X-WorldMonitor-Key header against
             # this allowlist. Same secret value on both sides, so the relay's
             # warm-pings authenticate. Without it: 401 "API key required".
+            # Enterprise-key allowlist: the relay key and the OpenClaw MCP key,
+            # comma-joined by deploy.sh (secrets/relay.env).
             - name: WORLDMONITOR_VALID_KEYS
               valueFrom:
                 secretKeyRef:
                   name: worldmonitor-relay
-                  key: WORLDMONITOR_RELAY_KEY
+                  key: WORLDMONITOR_VALID_KEYS
             # Current upstream (server/gateway.ts isRelayWarmPingRequest) checks
             # the relay's X-WorldMonitor-Key against the app's OWN
             # WORLDMONITOR_RELAY_KEY — a dedicated relay<->gateway secret that
@@ -122,6 +124,18 @@ spec:
             # it with 401 "API key required" unless the app can mint a session.
             # Unset = those panels render UNAVAILABLE even though the API
             # computes the data correctly.
+            # "Ask" overlay (containers/wm-ask/): nginx proxies /ask/ to OpenClaw's
+            # chat API with this token. The Secret exists only once OpenClaw is
+            # deployed (openclaw/deploy-openclaw.sh), hence optional: without it
+            # the token is unset, /ask/ is 404 and the page shows no Ask button.
+            - name: WM_ASK_UPSTREAM
+              value: "http://openclaw:18789"
+            - name: WM_ASK_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: openclaw-credentials
+                  key: OPENCLAW_GATEWAY_TOKEN
+                  optional: true
             - name: WM_SESSION_SECRET
               valueFrom:
                 secretKeyRef:

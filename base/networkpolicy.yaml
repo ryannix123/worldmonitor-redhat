@@ -69,7 +69,7 @@ spec:
             matchExpressions:
               - key: app.kubernetes.io/name
                 operator: In
-                values: ["ais-relay", "worldmonitor-seeders", "worldmonitor-digest-warmer"]
+                values: ["ais-relay", "worldmonitor-seeders", "worldmonitor-digest-warmer", "openclaw"]   # openclaw: MCP calls
       ports:
         - protocol: TCP
           port: 8080
