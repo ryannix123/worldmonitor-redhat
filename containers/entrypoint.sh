@@ -142,7 +142,19 @@ location = /ask/v1/chat/completions {
   proxy_set_header Authorization "Bearer ${WM_ASK_TOKEN}";
   proxy_set_header Cookie "";
   proxy_set_header Origin "";
-  proxy_set_header X-Forwarded-For \$remote_addr;
+  # Present the dashboard as OpenClaw's direct client. OpenClaw refuses
+  # forwarded-client headers from a proxy it doesn't trust (403
+  # proxy_attribution_required), and the router's and the browser's copies
+  # would otherwise pass straight through. nginx has already done the
+  # per-caller work (rate limit); OpenClaw needs no client address.
+  proxy_set_header X-Forwarded-For "";
+  proxy_set_header X-Forwarded-Host "";
+  proxy_set_header X-Forwarded-Proto "";
+  proxy_set_header X-Forwarded-Port "";
+  proxy_set_header X-Forwarded-Server "";
+  proxy_set_header X-Real-IP "";
+  proxy_set_header Forwarded "";
+  proxy_set_header Via "";
   # Stream tokens as they arrive (SSE).
   proxy_buffering off;
   proxy_cache off;
