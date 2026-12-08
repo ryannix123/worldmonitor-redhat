@@ -20,3 +20,4 @@ overlays/*/secrets/
 *.swp
 .idea/
 .vscode/
+.cache/
