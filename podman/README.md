@@ -127,6 +127,28 @@ double-click it again to **Open**, **Update** or **Stop**. It runs the same
 
 ---
 
+## Ask panel (OpenClaw)
+
+The **Ask** button in the bottom-right corner (or Ctrl-/) opens an analyst
+that answers from World Monitor's live data — the same OpenClaw agent the NUC
+and the OpenShift deployment use. It runs as the `openclaw` container:
+
+- **Model:** OpenRouter, on the same key as the dashboard, with
+  `anthropic/claude-haiku-4.5`. Put `OPENCLAW_OPENAI_BASE_URL`,
+  `OPENCLAW_OPENAI_MODEL` and/or `OPENCLAW_OPENAI_API_KEY` in `.env` to use
+  another OpenAI-compatible endpoint, then `./deploy.sh -update`.
+- **Data:** World Monitor's MCP server, read-only tools only (the allowlist in
+  `nuc/openclaw/mcp-servers.json`), with its own key that `deploy.sh` adds to
+  `WORLDMONITOR_VALID_KEYS`.
+- **No secret in the browser:** the page calls `/ask/` on the dashboard, whose
+  nginx adds OpenClaw's gateway token and rate-limits to 6 questions a minute.
+- `openclaw.env` is generated from `.env` on every start; edit `.env`, not it.
+- Control UI, this Mac only: http://localhost:18789 (token is
+  `OPENCLAW_GATEWAY_TOKEN` in `.env`).
+
+Set a spending limit on the OpenRouter key: each question sends the agent's
+instructions and tool list, tens of thousands of tokens.
+
 ## Seeding
 
 The `seeders` container starts by building the news digest and running a short
