@@ -156,16 +156,22 @@ spec:
             initialDelaySeconds: 15
             periodSeconds: 10
             failureThreshold: 30
+          # The sidecar answers health checks on the same event loop that builds
+          # news digests; under load the 1 s default timeout misfires, and the
+          # liveness probe then restarts a healthy pod. Give both room.
           readinessProbe:
             httpGet:
               path: /api/sidecar-health
               port: http
             periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
           livenessProbe:
             httpGet:
               path: /api/sidecar-health
               port: http
             periodSeconds: 30
+            timeoutSeconds: 10
             failureThreshold: 5
           resources:
             requests:

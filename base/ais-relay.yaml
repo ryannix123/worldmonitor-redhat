@@ -82,6 +82,11 @@ spec:
             # production gateway and 401.
             - name: WM_INTERNAL_API_BASE
               value: "http://worldmonitor:8080"
+            # Only English news digests are warmed through the shim; the other
+            # ~60 language cells would make the single dashboard pod rebuild
+            # hundreds of feeds every 17 minutes (see Containerfile.ubi10-relay).
+            - name: WM_SHIM_DIGEST_LANGS
+              value: "en"
             # Seed/verify scripts read these; unset means upstream production.
             - name: WM_API_BASE_URL
               value: "http://worldmonitor:8080"
