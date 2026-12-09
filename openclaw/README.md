@@ -45,6 +45,11 @@ appears. Prerequisites are the playbook's own: `ansible-core`,
   uses (`nuc/openclaw/mcp-servers.json`) — every World Monitor tool except the
   ones that act. It authenticates with its own key, `WORLDMONITOR_MCP_KEY`,
   which `deploy.sh` adds to the dashboard's `WORLDMONITOR_VALID_KEYS`.
+- **The dashboard is OpenClaw's direct client.** OpenClaw trusts only loopback
+  as a proxy here (`openclaw_trusted_proxies`), and the dashboard's nginx strips
+  forwarded-client headers. A side effect: OpenClaw's Route no longer serves its
+  gateway-authenticated Control UI; use `oc port-forward deploy/openclaw 18789`
+  and open http://localhost:18789 when you need it.
 - **Network policies** (`overlays/sno`): `openclaw` pods may reach the
   dashboard on 8080 for MCP. The Sandbox overlays don't ship policies.
 - **Sandbox fit.** OpenClaw requests 768 Mi and is limited to 2 Gi; with World

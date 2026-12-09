@@ -97,6 +97,14 @@ v = {
     # Nobody opens the Control UI for this; the dashboard uses the HTTP API.
     "skip_pairing": True,
     "openclaw_http_chat_completions": True,
+    # The image trusts every private range as a proxy by default (for the
+    # OpenShift router in front of the Control UI). The dashboard pod is in
+    # those ranges too, so OpenClaw took it for a proxy with no client to
+    # attribute and answered 403 proxy_attribution_required. Trust loopback
+    # only: the dashboard is then a direct client (its nginx strips forwarded
+    # headers), and the Route can no longer reach gateway-authenticated pages —
+    # use `oc port-forward deploy/openclaw 18789` for the Control UI.
+    "openclaw_trusted_proxies": ["127.0.0.1/32", "::1/128"],
     "openclaw_mcp_servers": {
         "worldmonitor": {
             "url": "http://worldmonitor:8080/api/mcp",
