@@ -110,10 +110,44 @@ services:
       # into .env by deploy.sh, same as the Redis credentials.
       WM_SESSION_SECRET: "${WM_SESSION_SECRET}"
       WORLDMONITOR_VALID_KEYS: "${WORLDMONITOR_VALID_KEYS}"
+      # --- "Ask" panel → OpenClaw (same design as the NUC and OpenShift) ----
+      # nginx in this container proxies /ask/ to OpenClaw's chat API and adds
+      # the gateway token itself; the browser never sees it. A bare service
+      # name is qualified with the network's DNS domain at start (dns.podman).
+      WM_ASK_UPSTREAM: "http://openclaw:18789"
+      WM_ASK_TOKEN: "${OPENCLAW_GATEWAY_TOKEN:-}"
     depends_on:
       redis-rest:
         condition: service_started
       ais-relay:
+        condition: service_started
+    restart: unless-stopped
+
+  # OpenClaw agent behind the dashboard's Ask panel: answers with World
+  # Monitor's read-only MCP tools and an OpenRouter model. Settings are in
+  # openclaw.env, which deploy.sh writes from .env on every start (keys,
+  # model, MCP allowlist from nuc/openclaw/mcp-servers.json). Its Control UI
+  # is on http://localhost:18789 (this Mac only).
+  openclaw:
+    image: quay.io/ryan_nix/openclaw-openshift:latest
+    platform: linux/arm64
+    pull_policy: missing
+    ports:
+      - "127.0.0.1:18789:18789"
+    env_file:
+      - openclaw.env
+    environment:
+      OPENCLAW_CONFIG_DIR: /opt/openclaw/.openclaw
+      OPENCLAW_AUTH_MODE: token
+      # Loopback only: the dashboard must count as a direct client, not as a
+      # proxy with no client to name (403 proxy_attribution_required).
+      OPENCLAW_TRUSTED_PROXIES: "127.0.0.1/32,::1/128"
+      OPENCLAW_HTTP_CHAT_COMPLETIONS: "1"
+    volumes:
+      - openclaw-config:/opt/openclaw/.openclaw
+      - openclaw-workspace:/opt/openclaw/workspace
+    depends_on:
+      worldmonitor:
         condition: service_started
     restart: unless-stopped
 
@@ -328,3 +362,5 @@ services:
 
 volumes:
   redis-data:
+  openclaw-config:
+  openclaw-workspace:

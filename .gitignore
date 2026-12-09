@@ -21,3 +21,4 @@ overlays/*/secrets/
 .idea/
 .vscode/
 .cache/
+podman/openclaw.env
