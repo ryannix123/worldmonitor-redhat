@@ -153,11 +153,15 @@ RUN chgrp -R 0 /app && chmod -R g=u /app
 # starves its health checks until the kubelet restarts it. Listed languages
 # still go to this deployment; other list-feed-digest requests get a local
 # 503 without touching the network (the relay logs them as failed cells).
+# The filter covers every base the relay may use for them: upstream's host,
+# and API_BASE_URL / WM_API_BASE_URL — the DigestWarm loop builds its URLs
+# from API_BASE_URL, so on OpenShift it calls the dashboard directly.
 # Browsers are unaffected: they call the dashboard directly, not via the relay.
 RUN printf '%s\n' \
   "const TARGET = 'https://api.worldmonitor.app';" \
   "const BASE = process.env.WM_INTERNAL_API_BASE;" \
   "const LANGS = (process.env.WM_SHIM_DIGEST_LANGS || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);" \
+  "const DIGEST_BASES = [TARGET, BASE, process.env.API_BASE_URL, process.env.WM_API_BASE_URL].filter(Boolean).map(function (b) { return b.replace(/\\/+$/, ''); });" \
   "function dropDigest(u) {" \
   "  if (!LANGS.length) return false;" \
   "  try { const x = new URL(u); return x.pathname === '/api/news/v1/list-feed-digest' && LANGS.indexOf(x.searchParams.get('lang') || 'en') === -1; } catch (e) { return false; }" \
@@ -167,7 +171,7 @@ RUN printf '%s\n' \
   "  globalThis.fetch = function (input, init) {" \
   "    try {" \
   "      const raw = typeof input === 'string' ? input : (input instanceof URL ? input.href : (input && input.url) || '');" \
-  "      if (raw.startsWith(TARGET) && dropDigest(raw)) {" \
+  "      if (DIGEST_BASES.some(function (b) { return raw.startsWith(b + '/'); }) && dropDigest(raw)) {" \
   "        return Promise.resolve(new Response(null, { status: 503, statusText: 'wm-shim: language not warmed here' }));" \
   "      }" \
   "      if (typeof input === 'string' && input.startsWith(TARGET)) {" \
