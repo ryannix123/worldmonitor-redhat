@@ -145,13 +145,31 @@ RUN chgrp -R 0 /app && chmod -R g=u /app
 #
 # Written inline (printf, not COPY) so the build has no external file
 # dependency that could go missing from the build context.
+#
+# WM_SHIM_DIGEST_LANGS (optional, e.g. "en"): the relay's DigestWarm loop asks
+# for ~68 (edition, language) news digests every 17 minutes so upstream's
+# CDN has every language hot. Redirected here, a single dashboard pod rebuilds
+# all of them — some fetch ~950 feeds — and on a half-CPU Sandbox pod that
+# starves its health checks until the kubelet restarts it. Listed languages
+# still go to this deployment; other list-feed-digest requests get a local
+# 503 without touching the network (the relay logs them as failed cells).
+# Browsers are unaffected: they call the dashboard directly, not via the relay.
 RUN printf '%s\n' \
   "const TARGET = 'https://api.worldmonitor.app';" \
   "const BASE = process.env.WM_INTERNAL_API_BASE;" \
+  "const LANGS = (process.env.WM_SHIM_DIGEST_LANGS || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);" \
+  "function dropDigest(u) {" \
+  "  if (!LANGS.length) return false;" \
+  "  try { const x = new URL(u); return x.pathname === '/api/news/v1/list-feed-digest' && LANGS.indexOf(x.searchParams.get('lang') || 'en') === -1; } catch (e) { return false; }" \
+  "}" \
   "if (BASE) {" \
   "  const orig = globalThis.fetch;" \
   "  globalThis.fetch = function (input, init) {" \
   "    try {" \
+  "      const raw = typeof input === 'string' ? input : (input instanceof URL ? input.href : (input && input.url) || '');" \
+  "      if (raw.startsWith(TARGET) && dropDigest(raw)) {" \
+  "        return Promise.resolve(new Response(null, { status: 503, statusText: 'wm-shim: language not warmed here' }));" \
+  "      }" \
   "      if (typeof input === 'string' && input.startsWith(TARGET)) {" \
   "        input = BASE + input.slice(TARGET.length);" \
   "      } else if (input instanceof URL && input.origin === TARGET) {" \
@@ -162,7 +180,7 @@ RUN printf '%s\n' \
   "    } catch {}" \
   "    return orig.call(this, input, init);" \
   "  };" \
-  "  console.log('[wm-shim] rewriting ' + TARGET + ' -> ' + BASE);" \
+  "  console.log('[wm-shim] rewriting ' + TARGET + ' -> ' + BASE + (LANGS.length ? ' (digests: ' + LANGS.join(',') + ' only)' : ''));" \
   "}" \
   > /app/wm-api-base-shim.cjs \
  && chgrp 0 /app/wm-api-base-shim.cjs && chmod g=u /app/wm-api-base-shim.cjs \
