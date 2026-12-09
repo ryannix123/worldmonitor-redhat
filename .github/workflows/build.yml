@@ -120,7 +120,8 @@ jobs:
           # confusing `cp: cannot stat`.
           for f in containers/Containerfile.ubi10 containers/entrypoint.sh \
                    containers/patch-country-overrides.mjs \
-                   containers/wm-ask/inject.mjs containers/wm-ask/wm-ask.js; do
+                   containers/wm-ask/inject.mjs containers/wm-ask/wm-ask.js \
+                   containers/wm-ask/wm-selfhost.js; do
             [ -f "$REPO/$f" ] || { echo "::error::missing $f in repo checkout"; ls -la "$REPO"; exit 1; }
           done
 

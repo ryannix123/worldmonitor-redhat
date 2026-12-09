@@ -3,6 +3,7 @@
 // `vite build`, from the upstream checkout root):
 //
 //   1. dist/wm-ask.js            the overlay script
+//      dist/wm-selfhost.js       hides the hosted service's sign-in / upgrade prompts
 //   2. dist/dashboard.html       <script nonce="wm-static-bootstrap" src="/wm-ask.js" defer>
 //                                before </head>. The dashboard CSP is
 //                                'strict-dynamic' + that static nonce, so the
@@ -39,10 +40,13 @@ writeFileSync(NGINX, ng);
 const HTML = 'dist/dashboard.html';
 if (!existsSync(HTML)) die(`${HTML} not found — did the SPA entry get renamed again?`);
 let html = readFileSync(HTML, 'utf8');
-if (html.includes('/wm-ask.js')) die(`${HTML} already loads wm-ask.js`);
+if (html.includes('/wm-ask.js') || html.includes('/wm-selfhost.js')) die(`${HTML} already loads the overlay scripts`);
 if (!html.includes('</head>')) die(`${HTML} has no </head>`);
-html = html.replace('</head>', `  <script nonce="${NONCE}" src="/wm-ask.js" defer></script>\n  </head>`);
+html = html.replace('</head>',
+  `  <script nonce="${NONCE}" src="/wm-selfhost.js" defer></script>\n` +
+  `  <script nonce="${NONCE}" src="/wm-ask.js" defer></script>\n  </head>`);
 writeFileSync(HTML, html);
 copyFileSync(join(here, 'wm-ask.js'), 'dist/wm-ask.js');
+copyFileSync(join(here, 'wm-selfhost.js'), 'dist/wm-selfhost.js');
 
-console.log('[wm-ask] overlay injected: dist/wm-ask.js, dashboard.html script tag, nginx ask includes');
+console.log('[wm-ask] injected: dist/wm-ask.js + dist/wm-selfhost.js, dashboard.html script tags, nginx ask includes');
