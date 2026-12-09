@@ -113,6 +113,10 @@ v = {
             "api_key": os.environ["MCP_KEY"],
             "tool_include": spec["toolInclude"],
             "request_timeout_ms": spec.get("requestTimeoutMs", 30000),
+            # Generous: a dashboard pod that is (re)starting can take well over
+            # the 5 s default to answer MCP initialize, and OpenClaw then marks
+            # the server unavailable.
+            "connection_timeout_ms": spec.get("connectionTimeoutMs", 30000),
         }
     },
 }

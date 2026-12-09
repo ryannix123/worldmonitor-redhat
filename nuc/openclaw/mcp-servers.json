@@ -5,7 +5,7 @@
     "headerName": "X-WorldMonitor-Key",
     "keyEnv": "OPENCLAW_MCP_KEY_WORLDMONITOR",
     "requestTimeoutMs": 30000,
-    "connectionTimeoutMs": 5000,
+    "connectionTimeoutMs": 30000,
     "toolInclude": [
       "analyze_news_headlines",
       "analyze_situation",
@@ -100,7 +100,6 @@
       "get_wto_trade_flows",
       "list_five_factor_scorecards",
       "list_x_feed",
-      "nonexistent",
       "open_country_brief",
       "open_news_dashboard",
       "search_flight_prices_by_date",
