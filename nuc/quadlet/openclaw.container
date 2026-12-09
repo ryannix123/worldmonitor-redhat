@@ -35,7 +35,11 @@ Volume=%h/.config/worldmonitor/openclaw/skills:/opt/openclaw/workspace/skills:ro
 Environment=OPENCLAW_CONFIG_DIR=/opt/openclaw/.openclaw
 Environment=OPENCLAW_AUTH_MODE=token
 # The only client is this box's own browser; nothing is behind a proxy.
-Environment=OPENCLAW_TRUSTED_PROXIES=
+# Loopback only. The image's default trusts every private range, which takes
+# in the dashboard container on the Podman network: OpenClaw then treats it as
+# a proxy with no client to attribute and the Ask overlay gets 403
+# proxy_attribution_required. The dashboard is a direct client instead.
+Environment=OPENCLAW_TRUSTED_PROXIES=127.0.0.1/32,::1/128
 # node, not curl: the ubi10 image is not guaranteed to carry curl. Any HTTP
 # answer short of a 5xx means the gateway is up (the UI page itself is public;
 # the token gates the websocket behind it).
