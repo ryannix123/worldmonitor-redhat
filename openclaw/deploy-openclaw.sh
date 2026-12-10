@@ -8,7 +8,7 @@
 # from what World Monitor's ./deploy.sh already put in the cluster:
 #
 #   model    OpenRouter (the OPENROUTER_API_KEY in Secret worldmonitor-apikeys),
-#            anthropic/claude-haiku-4.5 by default (OPENCLAW_MODEL=… to change)
+#            anthropic/claude-haiku-5.5 by default (OPENCLAW_MODEL=… to change)
 #   tools    World Monitor's MCP server at http://worldmonitor:8080/api/mcp,
 #            authenticated with WORLDMONITOR_MCP_KEY (Secret worldmonitor-relay),
 #            read-only allowlist shared with the NUC kit (nuc/openclaw/mcp-servers.json)
@@ -31,7 +31,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
-MODEL="${OPENCLAW_MODEL:-anthropic/claude-haiku-4.5}"
+MODEL="${OPENCLAW_MODEL:-anthropic/claude-haiku-5.5}"
 STATE=present
 [ "${1:-}" = "-d" ] && STATE=absent
 
@@ -105,6 +105,12 @@ v = {
     # headers), and the Route can no longer reach gateway-authenticated pages —
     # use `oc port-forward deploy/openclaw 18789` for the Control UI.
     "openclaw_trusted_proxies": ["127.0.0.1/32", "::1/128"],
+    # Ask only needs World Monitor's data tools: no shell, files, browser or
+    # gateway maintenance for an agent anyone who can open the wall can talk
+    # to. Also keeps each prompt small (it carried 157 tool definitions).
+    "openclaw_tools_profile": "minimal",
+    "openclaw_tools_also_allow": ["bundle-mcp"],
+    "openclaw_tools_deny": ["gateway"],
     "openclaw_mcp_servers": {
         "worldmonitor": {
             "url": "http://worldmonitor:8080/api/mcp",

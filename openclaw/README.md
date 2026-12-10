@@ -11,7 +11,7 @@ browser ──/ask/──▶ worldmonitor (nginx adds the gateway token, 6 quest
                         ▼
                     openclaw ──MCP (read-only tools)──▶ worldmonitor:8080/api/mcp
                         │
-                        └──▶ OpenRouter (anthropic/claude-haiku-4.5)
+                        └──▶ OpenRouter (anthropic/claude-haiku-5.5)
 ```
 
 ## Deploy
@@ -29,7 +29,7 @@ the dashboard so it picks up the gateway token. Reload the page: the Ask button
 appears. Prerequisites are the playbook's own: `ansible-core`,
 `ansible-galaxy collection install kubernetes.core`, `pip install kubernetes`.
 
-- Another model: `OPENCLAW_MODEL=anthropic/claude-sonnet-4.5 ./openclaw/deploy-openclaw.sh`
+- Another model: `OPENCLAW_MODEL=anthropic/claude-sonnet-5.5 ./openclaw/deploy-openclaw.sh`
 - Remove OpenClaw (PVCs kept): `./openclaw/deploy-openclaw.sh -d`
 - Use your own clone of the playbook: `OPENCLAW_REPO=~/src/openclaw-on-openshift ./openclaw/deploy-openclaw.sh`
 
@@ -42,8 +42,10 @@ appears. Prerequisites are the playbook's own: `ansible-core`,
   reads it as an *optional* Secret key: without OpenClaw there's no token, `/ask/`
   answers 404 and no button is shown.
 - **Read-only tools.** OpenClaw's MCP allowlist is the same one the NUC kit
-  uses (`nuc/openclaw/mcp-servers.json`) — every World Monitor tool except the
-  ones that act. It authenticates with its own key, `WORLDMONITOR_MCP_KEY`,
+  uses (`nuc/openclaw/mcp-servers.json`): 20 read-only World Monitor tools
+  chosen for this wall. OpenClaw's own tools are limited to its `minimal`
+  profile (no shell, files, browser or gateway maintenance), which also keeps
+  each question's prompt small. It authenticates with its own key, `WORLDMONITOR_MCP_KEY`,
   which `deploy.sh` adds to the dashboard's `WORLDMONITOR_VALID_KEYS`.
 - **The dashboard is OpenClaw's direct client.** OpenClaw trusts only loopback
   as a proxy here (`openclaw_trusted_proxies`), and the dashboard's nginx strips
