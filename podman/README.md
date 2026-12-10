@@ -134,7 +134,7 @@ that answers from World Monitor's live data — the same OpenClaw agent the NUC
 and the OpenShift deployment use. It runs as the `openclaw` container:
 
 - **Model:** OpenRouter, on the same key as the dashboard, with
-  `anthropic/claude-haiku-4.5`. Put `OPENCLAW_OPENAI_BASE_URL`,
+  `anthropic/claude-haiku-5.5`. Put `OPENCLAW_OPENAI_BASE_URL`,
   `OPENCLAW_OPENAI_MODEL` and/or `OPENCLAW_OPENAI_API_KEY` in `.env` to use
   another OpenAI-compatible endpoint, then `./deploy.sh -update`.
 - **Data:** World Monitor's MCP server, read-only tools only (the allowlist in

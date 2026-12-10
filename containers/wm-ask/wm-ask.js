@@ -74,6 +74,7 @@
     '.wma-bot code{background:#161a20;padding:1px 4px;border-radius:3px;font-size:12px}',
     '.wma-bot a{color:#7cc4ff}',
     '.wma-err{color:#f8a7a7;border-left-color:#f87171}',
+    '.wma-stop{margin-top:8px;color:#f8a7a7;font-size:12px}',
     '.wma-think{color:#8a919c;font-style:italic}',
     '.wma-foot{display:flex;gap:8px;padding:10px;border-top:1px solid #1f232a}',
     '.wma-in{flex:1;resize:none;height:40px;max-height:120px;background:#0f1216;color:#e6e6e6;border:1px solid #2c3038;',
@@ -251,6 +252,18 @@
     bot.textContent = msg;
   }
 
+  // OpenClaw ends a failed run with an {"error": ...} event (then [DONE]):
+  // the model provider refused (out of credit, over a spend limit, rate
+  // limited) or a tool broke. Its message rarely says which, so students get
+  // a plain note and the details go to the console for whoever runs the wall.
+  var STOPPED = 'The analyst stopped before finishing. Try again in a few minutes; ' +
+    'if it keeps happening, let whoever runs this wall know.';
+  function stopped(bot, text, err) {
+    if (window.console && console.warn) console.warn('[wm-ask] OpenClaw run failed:', err);
+    if (!text) { fail(bot, STOPPED); return; }
+    bot.appendChild(el('div', 'wma-stop', STOPPED));
+  }
+
   function ask(q, bot) {
     busy = true; send.disabled = true;
     // OpenClaw keeps the conversation server-side, keyed by `user`, so only the
@@ -259,7 +272,7 @@
     messages.push({ role: 'user', content: q });
     turns++;
     ctrl = window.AbortController ? new AbortController() : null;
-    var text = '';
+    var text = '', runErr = null;
     fetch(API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
@@ -271,6 +284,7 @@
       if (!res.body || !res.body.getReader) {
         return res.json().then(function (j) {
           text = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+          if (j.error) { if (text) bot.innerHTML = md(text); stopped(bot, text, j.error); return; }
           bot.innerHTML = md(text || 'No answer came back.');
         });
       }
@@ -288,6 +302,7 @@
               if (!data || data === '[DONE]') return;
               try {
                 var j = JSON.parse(data);
+                if (j.error) { runErr = j.error; return; }
                 var d = j.choices && j.choices[0] && (j.choices[0].delta || j.choices[0].message);
                 if (d && d.content) { text += d.content; bot.innerHTML = md(text); scroll(); touch(); }
               } catch (e) { /* partial or non-JSON line */ }
@@ -296,7 +311,10 @@
           return pump();
         });
       }
-      return pump().then(function () { if (!text) bot.innerHTML = md('No answer came back.'); });
+      return pump().then(function () {
+        if (runErr) stopped(bot, text, runErr);
+        else if (!text) bot.innerHTML = md('No answer came back.');
+      });
     }).catch(function (e) {
       if (e && e.name === 'AbortError') return;
       fail(bot, (e && e.message) || 'Something went wrong.');

@@ -196,7 +196,7 @@ write_openclaw_env() {
       echo "OPENCLAW_GATEWAY_TOKEN=$(envget OPENCLAW_GATEWAY_TOKEN)"
       echo "OPENCLAW_MCP_KEY_WORLDMONITOR=$(envget OPENCLAW_MCP_KEY_WORLDMONITOR)"
       echo "OPENCLAW_OPENAI_BASE_URL=$(envget OPENCLAW_OPENAI_BASE_URL | grep . || echo https://openrouter.ai/api/v1)"
-      echo "OPENCLAW_OPENAI_MODEL=$(envget OPENCLAW_OPENAI_MODEL | grep . || echo anthropic/claude-haiku-4.5)"
+      echo "OPENCLAW_OPENAI_MODEL=$(envget OPENCLAW_OPENAI_MODEL | grep . || echo anthropic/claude-haiku-5.5)"
       echo "OPENCLAW_OPENAI_API_KEY=$(envget OPENCLAW_OPENAI_API_KEY | grep . || envget OPENROUTER_API_KEY)"
       # One line of JSON; the allowlist holds no spaces inside strings.
       echo "OPENCLAW_MCP_SERVERS=$(tr -d '\n' < "$spec" | tr -s ' ')"

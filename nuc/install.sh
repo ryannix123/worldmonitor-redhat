@@ -206,6 +206,11 @@ if [ "$WITH_OPENCLAW" = 1 ]; then
   # The dashboard's "Ask" overlay talks to OpenClaw's OpenAI-compatible API
   # through the app's nginx, which holds the gateway token (never the browser).
   ocset OPENCLAW_HTTP_CHAT_COMPLETIONS 1
+  # Tools: World Monitor MCP, plus read/write for the SITREP snapshot file.
+  # No shell, browser or gateway maintenance.
+  ocset OPENCLAW_TOOLS_PROFILE minimal
+  ocset OPENCLAW_TOOLS_ALSO_ALLOW "bundle-mcp,read,write"
+  ocset OPENCLAW_TOOLS_DENY gateway
   chown "$WM_USER:$WM_USER" "$OC_ENV"; chmod 600 "$OC_ENV"
 fi
 # Ask overlay wiring for the dashboard container: on with OpenClaw, off without.

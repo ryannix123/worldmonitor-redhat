@@ -143,6 +143,10 @@ services:
       # proxy with no client to name (403 proxy_attribution_required).
       OPENCLAW_TRUSTED_PROXIES: "127.0.0.1/32,::1/128"
       OPENCLAW_HTTP_CHAT_COMPLETIONS: "1"
+      # Ask only needs the World Monitor MCP tools (no shell, files, browser).
+      OPENCLAW_TOOLS_PROFILE: minimal
+      OPENCLAW_TOOLS_ALSO_ALLOW: bundle-mcp
+      OPENCLAW_TOOLS_DENY: gateway
     volumes:
       - openclaw-config:/opt/openclaw/.openclaw
       - openclaw-workspace:/opt/openclaw/workspace
