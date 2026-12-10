@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Daily Quay image check for overlays that run prebuilt images (sandbox-quay).
+# Overlays that build in-cluster don't need it: their images come from builds.
+resources:
+  - image-update.yaml
+
+# The script ships as a ConfigMap. The name gets a content hash, so an edited
+# script reaches the CronJob on the next `oc apply`.
+configMapGenerator:
+  - name: worldmonitor-image-update
+    files:
+      - image-update.sh
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/part-of: worldmonitor

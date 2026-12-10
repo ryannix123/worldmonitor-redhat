@@ -43,15 +43,28 @@ is fine for a public-data demo.
 
 ## Updating
 
-CI pushes a new `latest` (and a `<sha>` tag) nightly. To roll a deployment to
-the newest image:
+CI pushes a new `latest` (and a `<sha>` tag) nightly. A CronJob,
+`worldmonitor-image-update` (from `addons/image-update`), checks Quay every day
+at 05:00 Central and rolls whichever Deployments have a newer image:
+`redis-rest`, `ais-relay`, `worldmonitor` and, if it is deployed, `openclaw`.
+A Deployment whose image hasn't changed is left alone. If a new image doesn't
+become ready within 10 minutes, the job rolls that Deployment back and exits 1.
 
 ```bash
-oc rollout restart deploy/worldmonitor
+oc logs job/$(oc get jobs -l app.kubernetes.io/name=worldmonitor-image-update \
+  -o jsonpath='{.items[-1:].metadata.name}')                       # last run
+oc create job --from=cronjob/worldmonitor-image-update image-update-now  # run now
+oc patch cronjob/worldmonitor-image-update -p '{"spec":{"suspend":true}}' # pause
 ```
 
-For reproducibility, pin a specific tag instead of `latest` by editing the
-`newTag` in kustomization.yaml to the 7-char SHA from a CI run.
+Each Deployment records the digest it last rolled to in a pod-template
+annotation (`wm-image-digest/<container>`). The check uses `oc image info`
+anonymously, so it needs the Quay repos to be public.
+
+To roll by hand instead: `oc rollout restart deploy/worldmonitor`. For
+reproducibility, pin a specific tag instead of `latest` by editing the
+`newTag` in kustomization.yaml to the 7-char SHA from a CI run; the job leaves
+digest-pinned images alone and only follows tags.
 
 
 ## The AIS relay requires a key to start
