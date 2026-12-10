@@ -414,6 +414,7 @@ the identical fix in #10568, and was deleted the same day.
 |---|---|---|
 | Digest budget | `Containerfile.ubi10` (inline sed) | Makes the sidecar's feed-fetch budget env-tunable (`DIGEST_RESPONSE_LIMIT_MS`, `DIGEST_ADOPTION_BUDGET_MS`); Vercel's 25 s ceiling makes no sense on a self-hosted box |
 | Boundary override winding | `containers/patch-country-overrides.mjs` | The CDN file `maps.worldmonitor.app/country-boundary-overrides.geojson` has a clockwise outer ring (Pakistan); the 3D globe draws that as its complement, so with Country Instability on the globe is one colour wash. Rewinds overrides to RFC 7946 before adoption. Drop when upstream fixes the data or adds its own rewind (the patch exits 1 if it sees one) |
+| Mission presets hide carriers; globe checkboxes drift | `containers/patch-map-views.mjs` | Crisis Desk sets the map to 24h, and the weekly USNI fleet positions (stamped with the report date) fell outside it, so every carrier group vanished. USNI estimates are now exempt from the time filter in all three renderers. The 3D globe's `setLayers()` didn't update its checkboxes, so a layer a preset turned off still looked checked and needed uncheck + recheck; now it syncs like the 2D map. Crisis Desk also keeps Orbital Surveillance on. Drop each part when upstream fixes it (the patch exits 1 if an anchor moves) |
 
 ### Tag retention on Quay
 
