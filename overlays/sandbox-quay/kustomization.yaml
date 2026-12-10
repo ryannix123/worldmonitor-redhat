@@ -10,6 +10,8 @@ kind: Kustomization
 
 resources:
   - ../../base
+  # Daily check of Quay for newer images; rolls the Deployments when one lands.
+  - ../../addons/image-update
 
 # Point both workloads at the external registry. The ais-relay image is only
 # used when you scale that Deployment up from 0 — build it in CI first if so.

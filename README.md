@@ -202,6 +202,7 @@ upstream.env         Pinned upstream commit SHA
 
 base/                Kustomize base: 4 Deployments, Route, NetworkPolicy
 addons/builds/       BuildConfigs + ImageStreams (in-cluster build path only)
+addons/image-update/ Daily Quay image check CronJob (sandbox-quay only)
 overlays/
   sandbox/           Developer Sandbox, builds in-cluster
   sandbox-quay/      Developer Sandbox, pulls the prebuilt Quay image
