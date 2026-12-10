@@ -107,7 +107,8 @@ RUN node containers/patch-country-overrides.mjs
 # positions (stamped with the report date) dropped off the map; they are now
 # exempt from the time filter in all three renderers. The 3D globe's layer
 # checkboxes now follow preset changes (a layer turned off no longer looks
-# checked), and Crisis Desk keeps Orbital Surveillance on.
+# checked), Crisis Desk keeps Orbital Surveillance on, and every preset keeps
+# the Military layer on so carrier groups stay visible in every view.
 # Guarded: exits 1 if any anchor moves, so the nightly fails rather than
 # shipping a silent no-op.
 RUN node containers/patch-map-views.mjs

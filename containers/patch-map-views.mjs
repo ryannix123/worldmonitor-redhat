@@ -20,6 +20,10 @@
 //    layer it doesn't list; for this deployment's audience satellite coverage
 //    belongs with conflict and posture.
 //
+// 4. Every preset keeps the Military layer on. Nine of the ten presets turn
+//    it off, which hides the carrier strike groups, and showing fleet
+//    posture is this deployment's main job (an NROTC unit's wall).
+//
 // Guarded like patch-country-overrides.mjs: every anchor must match exactly
 // once and the fix must not already be present, or the build fails so a human
 // looks at it instead of shipping a silent no-op.
@@ -86,6 +90,12 @@ patch('src/components/GlobeMap.ts', 'layer checkboxes follow setLayers (globe)',
 patch('src/services/mission-presets.ts', 'Crisis Desk keeps satellites',
   "      'natural',\n      'ciiChoropleth',\n    ],\n  },\n  {\n    id: 'supply-chain-risk',\n",
   `      'natural',\n      'ciiChoropleth',\n      'satellites', // ${TAG}\n    ],\n  },\n  {\n    id: 'supply-chain-risk',\n`);
+
+// --- 4. Every preset keeps the Military layer on ---------------------------
+patch('src/services/mission-presets.ts', 'presets keep Military on',
+  '  for (const key of resolvedPreset.layers) {\n    candidateLayers[key] = true;\n  }\n',
+  '  for (const key of resolvedPreset.layers) {\n    candidateLayers[key] = true;\n  }\n' +
+  `  candidateLayers.military = true; // ${TAG}: carriers stay on the wall in every view\n`);
 
 if (failed) process.exit(1);
 for (const [file, src] of files) writeFileSync(file, src);
