@@ -45,10 +45,16 @@ is fine for a public-data demo.
 
 CI pushes a new `latest` (and a `<sha>` tag) nightly. A CronJob,
 `worldmonitor-image-update` (from `addons/image-update`), checks Quay every day
-at 05:00 Central and rolls whichever Deployments have a newer image:
-`redis-rest`, `ais-relay`, `worldmonitor` and, if it is deployed, `openclaw`.
-A Deployment whose image hasn't changed is left alone. If a new image doesn't
-become ready within 10 minutes, the job rolls that Deployment back and exits 1.
+at 05:00 Central for `redis-rest`, `ais-relay`, `worldmonitor` and, if it is
+deployed, `openclaw`.
+
+Each of those Deployments follows a tag but runs a pinned digest
+(`quay.io/ryan_nix/worldmonitor@sha256:…`). When the tag moves, the job pins
+the new digest, which rolls the Deployment; a Deployment with nothing new is
+left alone. If a new image isn't ready within 10 minutes, the job runs
+`oc rollout undo`, which returns to the previous pinned digest, and exits 1.
+Because the old revision names an exact digest, the rollback holds even for
+OpenClaw's Recreate strategy and for pods restarted later.
 
 ```bash
 oc logs job/$(oc get jobs -l app.kubernetes.io/name=worldmonitor-image-update \
@@ -57,14 +63,19 @@ oc create job --from=cronjob/worldmonitor-image-update image-update-now  # run n
 oc patch cronjob/worldmonitor-image-update -p '{"spec":{"suspend":true}}' # pause
 ```
 
-Each Deployment records the digest it last rolled to in a pod-template
-annotation (`wm-image-digest/<container>`). The check uses `oc image info`
-anonymously, so it needs the Quay repos to be public.
+The tag each container follows is the Deployment annotation
+`wm-image-follow/<container>`. To follow a different tag, set the image to
+that tag, for example
+`oc set image deploy/openclaw openclaw-gateway=quay.io/ryan_nix/openclaw-openshift:openclaw-2026.12.6-1`;
+the next run pins it. A digest you pin by hand without that annotation is left
+alone.
 
-To roll by hand instead: `oc rollout restart deploy/worldmonitor`. For
-reproducibility, pin a specific tag instead of `latest` by editing the
-`newTag` in kustomization.yaml to the 7-char SHA from a CI run; the job leaves
-digest-pinned images alone and only follows tags.
+`./deploy.sh` (`oc apply -k`) sets the images back to their tags, so the next
+run pins them again, which restarts each Deployment once even when nothing is
+new. The check uses `oc image info` anonymously, so the Quay repos must be
+public.
+
+To roll by hand instead: `oc rollout restart deploy/worldmonitor`.
 
 
 ## The AIS relay requires a key to start
