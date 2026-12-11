@@ -42,7 +42,7 @@ appears. Prerequisites are the playbook's own: `ansible-core`,
   reads it as an *optional* Secret key: without OpenClaw there's no token, `/ask/`
   answers 404 and no button is shown.
 - **Read-only tools.** OpenClaw's MCP allowlist is the same one the NUC kit
-  uses (`nuc/openclaw/mcp-servers.json`): 42 read-only World Monitor tools
+  uses (`nuc/openclaw/mcp-servers.json`): 43 read-only World Monitor tools
   chosen for this wall. OpenClaw's own tools are limited to its `minimal`
   profile (no shell, files, browser or gateway maintenance), which also keeps
   each question's prompt small.
@@ -50,7 +50,7 @@ appears. Prerequisites are the playbook's own: `ansible-core`,
 ## Which tools Ask has
 
 `nuc/openclaw/mcp-servers.json` (shared by OpenShift, the Mac and the NUC)
-lists 42 of World Monitor's ~100 read-only MCP tools. Fewer tools means
+lists 43 of World Monitor's ~100 read-only MCP tools. Fewer tools means
 smaller prompts and better tool choice from a small model (OpenClaw warns
 above 64), so the list covers what this wall shows and drops the rest
 (company and stock research, tariffs, flight search, Toronto police data,
@@ -63,12 +63,12 @@ wall and the panel's suggested questions:
 | "Where are the carrier strike groups?" | `get_country_brief_section` section `fleet` (weekly USNI report; the panel's brief points the model at it) |
 | "Highest escalation risk today?" | `get_hotspot_escalation`, `get_military_posture`, `get_forecast_theaters` |
 | "Brief me on the Taiwan Strait" | `get_country_brief`, `get_military_posture`, `get_maritime_activity`, `get_chokepoint_status`, `get_conflict_events` |
-| Crisis Desk | `get_conflict_events`, `get_military_posture`, `get_military_surge`, `get_country_risk`, `get_news_intelligence` |
+| Crisis Desk | `get_conflict_events`, `get_military_posture`, `get_military_surge`, `get_country_risk`, `get_news_intelligence`, `get_cyber_incidents` |
 | Supply-Chain Risk | `get_chokepoint_status`, `get_chokepoint_dependencies`, `get_supply_chain_data`, `get_market_data` |
 | Energy Security | `get_energy_intelligence`, `get_chokepoint_status`, `get_infrastructure_status` |
 | News Seeker | `get_news_clusters`, `get_news_intelligence`, `verify_claim`, `get_sources` (no social-media feeds) |
 | Stock Geek / NQ Day Trader | `get_market_data`, `get_economic_data`, `get_prediction_markets` (no single-stock research) |
-| Tech / AI Watcher | `get_cyber_threats`, `get_infrastructure_status`, news tools |
+| Tech / AI Watcher | `get_cyber_incidents` (reported attacks by victim country; added by `containers/patch-mcp-cyber-incidents.mjs`), `get_cyber_threats`, `get_infrastructure_status`, news tools |
 | Good News Explorer | `get_positive_events` |
 | Country Watcher | `get_country_risk`, `get_country_brief`, `get_sanctions_data`, `get_displacement_data` |
 | Protective Travel | `get_aviation_status`, `get_health_signals`, `get_infrastructure_status`, `get_country_risk` |

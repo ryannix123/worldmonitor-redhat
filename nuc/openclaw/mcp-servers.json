@@ -47,6 +47,7 @@
       "get_health_signals",
       "get_infrastructure_status",
       "get_cyber_threats",
+      "get_cyber_incidents",
       "get_aviation_status",
       "get_positive_events"
     ]
