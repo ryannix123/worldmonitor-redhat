@@ -37,6 +37,9 @@ metadata:
       [{"apiVersion":"apps/v1","kind":"Deployment","name":"redis-rest"},
        {"apiVersion":"apps/v1","kind":"Deployment","name":"ais-relay"}]
 spec:
+  # Keep 3 old ReplicaSets (rollback needs one), not the default 10: the
+  # Developer Sandbox allows 30 ReplicaSets per project in total.
+  revisionHistoryLimit: 3
   replicas: 1
   selector:
     matchLabels:
