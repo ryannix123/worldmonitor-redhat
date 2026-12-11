@@ -71,17 +71,24 @@ if [ "$STATE" = absent ]; then
 fi
 
 # --- values from World Monitor's Secrets ----------------------------------------
+hash() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi; }
 secret() { oc get secret "$1" -o jsonpath="{.data.$2}" 2>/dev/null | base64 -d 2>/dev/null || true; }
 OR_KEY="$(secret worldmonitor-apikeys OPENROUTER_API_KEY)"
 MCP_KEY="$(secret worldmonitor-relay WORLDMONITOR_MCP_KEY)"
 [ -n "$OR_KEY" ]  || die "no OPENROUTER_API_KEY in Secret worldmonitor-apikeys — add it with ./deploy.sh -E OPENROUTER_API_KEY"
 [ -n "$MCP_KEY" ] || die "no WORLDMONITOR_MCP_KEY in Secret worldmonitor-relay — re-run ./deploy.sh (current version) first"
+# Keep the gateway token across runs. Without one, the playbook makes a new
+# token on every run and writes it to the Secret, but OpenClaw only restarts
+# when its Deployment changes, so a run that changes nothing else left OpenClaw
+# on the old token while the dashboard (restarted below) took the new one:
+# Ask answered 401.
+GW_TOKEN="$(secret openclaw-credentials OPENCLAW_GATEWAY_TOKEN)"
 
 # Variables as JSON (valid YAML) in a private temp file, so keys never appear
 # on a command line or in the process list.
 VARS="$(mktemp)"; chmod 600 "$VARS"
 trap 'rm -f "$VARS"' EXIT
-NS="$NS" MODEL="$MODEL" OR_KEY="$OR_KEY" MCP_KEY="$MCP_KEY" \
+NS="$NS" MODEL="$MODEL" OR_KEY="$OR_KEY" MCP_KEY="$MCP_KEY" GW_TOKEN="$GW_TOKEN" \
 python3 - "$ROOT/nuc/openclaw/mcp-servers.json" "$VARS" <<'PY'
 import json, os, sys
 spec = json.load(open(sys.argv[1]))["worldmonitor"]
@@ -126,6 +133,8 @@ v = {
         }
     },
 }
+if os.environ.get("GW_TOKEN"):
+    v["openclaw_gateway_token"] = os.environ["GW_TOKEN"]
 with open(sys.argv[2], "w") as f:
     json.dump(v, f)
 PY
@@ -135,6 +144,15 @@ info "Deploying OpenClaw into $NS (model $MODEL via OpenRouter)"
 
 info "Waiting for OpenClaw to be ready"
 oc rollout status deployment/openclaw --timeout=300s
+# Belt and braces: if OpenClaw's running token differs from the Secret (an
+# install from before the token was kept), restart it so both sides agree.
+want="$(secret openclaw-credentials OPENCLAW_GATEWAY_TOKEN | hash | cut -c1-16)"
+have="$(oc exec deployment/openclaw -c openclaw-gateway -- sh -c 'printf %s "$OPENCLAW_GATEWAY_TOKEN"' 2>/dev/null | hash | cut -c1-16)"
+if [ "$want" != "$have" ]; then
+  info "OpenClaw is on an older gateway token; restarting it"
+  oc rollout restart deployment/openclaw >/dev/null
+  oc rollout status deployment/openclaw --timeout=300s
+fi
 info "Restarting the dashboard so it picks up the gateway token"
 oc rollout restart deployment/worldmonitor >/dev/null
 oc rollout status deployment/worldmonitor --timeout=300s
