@@ -32,7 +32,11 @@
     'For carrier strike groups, amphibious ready groups or named Navy ships, call',
     'get_country_brief_section with section "fleet" (no arguments): it returns the latest',
     'weekly USNI Fleet and Marine Tracker report with named ships and their regions.',
-    'Give the report date, since positions are weekly estimates.'
+    'Give the report date, since positions are weekly estimates.',
+    // Students take the wall's answers as fact: keep data and inference apart.
+    'Report fields as the data gives them (a status of "unknown" stays unknown) and do',
+    'not add assignments, statuses or numbers the tools did not return. If you infer',
+    'something, for example from the report\'s headline, say plainly that it is an inference.'
   ].join(' ');
   var SUGGESTIONS = [
     'What changed in the world in the last 24 hours?',
