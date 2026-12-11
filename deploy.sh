@@ -29,6 +29,13 @@ Usage: ./deploy.sh [options]
       --yes            Skip the confirmation prompt (for scripted teardown).
       --wait-seed      With deploy or -s, block until the seed pass completes
                        and print a summary, instead of returning immediately.
+      --sleep          Pause everything without deleting it: scale World
+                       Monitor's Deployments (and OpenClaw's) to 0 and suspend
+                       their CronJobs, so nothing runs or calls the AI model.
+                       Volumes, secrets and config stay. Then exit.
+      --wake           Undo --sleep, or recover after the Developer Sandbox
+                       idler: scale back up and resume the CronJobs --sleep
+                       suspended (ones you suspended yourself stay suspended).
   -h               This help.
 
 Environment:
@@ -48,6 +55,8 @@ Examples:
   ./deploy.sh -o overlays/sandbox-quay -d --yes            # tear down everything
   ./deploy.sh -o overlays/sandbox-quay -s                  # break-glass reseed
   ./deploy.sh -o overlays/sandbox-quay -s --wait-seed      # reseed and wait for it
+  ./deploy.sh --sleep                                      # pause, keep everything
+  ./deploy.sh --wake                                       # bring it back
 USAGE
 }
 
@@ -57,6 +66,8 @@ DO_SEED=false
 KEEP_SECRETS=false
 ASSUME_YES=false
 WAIT_SEED=false
+DO_SLEEP=false
+DO_WAKE=false
 
 # getopts handles only short options; pull the long ones out of argv first.
 declare -a ARGV=()
@@ -65,6 +76,8 @@ for a in "$@"; do
     --keep-secrets) KEEP_SECRETS=true ;;
     --yes)          ASSUME_YES=true ;;
     --wait-seed)    WAIT_SEED=true ;;
+    --sleep)        DO_SLEEP=true ;;
+    --wake)         DO_WAKE=true ;;
     *)              ARGV+=("$a") ;;
   esac
 done
@@ -191,6 +204,73 @@ run_seed_pass() {
   # trap _resume_cron runs here on normal return too — CronJob comes back on.
   return 0
 }
+
+# --- Sleep / wake (--sleep, --wake) ----------------------------------------
+# Pause the stack without deleting anything, and bring it back. Covers World
+# Monitor (label app.kubernetes.io/part-of=worldmonitor) and the OpenClaw
+# Deployment from openclaw/deploy-openclaw.sh. --sleep records each
+# Deployment's replica count and marks the CronJobs it suspends, so --wake
+# restores exactly that and leaves CronJobs you paused yourself alone.
+# Deployments with no record (e.g. scaled down by the Sandbox idler) wake at 1.
+if [[ "$DO_SLEEP" == true && "$DO_WAKE" == true ]]; then
+  echo "Use --sleep or --wake, not both."; exit 1
+fi
+if [[ "$DO_SLEEP" == true || "$DO_WAKE" == true ]]; then
+  SEL='app.kubernetes.io/part-of=worldmonitor'
+  REPLICAS_ANN='worldmonitor/sleep-replicas'
+  SUSPENDED_ANN='worldmonitor/suspended-by-sleep'
+  # Plain strings, not mapfile/arrays: macOS ships bash 3.2.
+  DEPLOYS="$(oc get deploy -l "$SEL" -o name; oc get deploy openclaw -o name 2>/dev/null || true)"
+  CRONJOBS="$(oc get cronjob -l "$SEL" -o name)"
+  [[ -n "$DEPLOYS" ]] || { echo "No World Monitor Deployments in namespace '$NS'."; exit 1; }
+
+  if [[ "$DO_SLEEP" == true ]]; then
+    info "Putting World Monitor to sleep in '$NS'"
+    for cj in $CRONJOBS; do
+      if [[ "$(oc get "$cj" -o jsonpath='{.spec.suspend}')" == "true" ]]; then
+        echo "  $cj already suspended (left as is)"
+      else
+        oc patch "$cj" --type=merge -p "{\"spec\":{\"suspend\":true},\"metadata\":{\"annotations\":{\"$SUSPENDED_ANN\":\"true\"}}}" >/dev/null
+        echo "  $cj suspended"
+      fi
+    done
+    # Jobs already running finish on their own; nothing new starts.
+    for d in $DEPLOYS; do
+      r="$(oc get "$d" -o jsonpath='{.spec.replicas}')"
+      [[ "${r:-0}" -gt 0 ]] && oc annotate "$d" --overwrite "$REPLICAS_ANN=$r" >/dev/null
+      oc scale "$d" --replicas=0 >/dev/null
+      echo "  $d scaled to 0 (was ${r:-0})"
+    done
+    info "Asleep. Nothing runs or calls the AI model. Volumes, secrets and config are kept."
+    echo "    Bring it back with: ./deploy.sh --wake"
+  else
+    info "Waking World Monitor in '$NS'"
+    # Redis first, so the relay and dashboard find their cache when they start.
+    for d in $(printf '%s\n' $DEPLOYS | grep '/redis$'; printf '%s\n' $DEPLOYS | grep -v '/redis$'); do
+      want="$(oc get "$d" -o jsonpath="{.metadata.annotations['worldmonitor/sleep-replicas']}")"
+      want="${want:-1}"
+      have="$(oc get "$d" -o jsonpath='{.spec.replicas}')"
+      if [[ "${have:-0}" -ge "$want" ]]; then
+        echo "  $d already at $have"
+      else
+        oc scale "$d" --replicas="$want" >/dev/null
+        echo "  $d scaled to $want"
+      fi
+      oc annotate "$d" "$REPLICAS_ANN-" >/dev/null 2>&1 || true
+    done
+    for cj in $CRONJOBS; do
+      if [[ "$(oc get "$cj" -o jsonpath="{.metadata.annotations['worldmonitor/suspended-by-sleep']}")" == "true" ]]; then
+        oc patch "$cj" --type=merge -p "{\"spec\":{\"suspend\":false},\"metadata\":{\"annotations\":{\"$SUSPENDED_ANN\":null}}}" >/dev/null
+        echo "  $cj resumed"
+      elif [[ "$(oc get "$cj" -o jsonpath='{.spec.suspend}')" == "true" ]]; then
+        echo "  $cj stays suspended (it was suspended before --sleep)"
+      fi
+    done
+    info "Waking up. Give the relay a few minutes to refill satellite and fleet data."
+    echo "    Watch: oc get pods -w"
+  fi
+  exit 0
+fi
 
 # --- Teardown (-d) -----------------------------------------------------------
 if [[ "$DO_DELETE" == true ]]; then
