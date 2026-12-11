@@ -44,6 +44,9 @@
     'If a tool returns an error, retry it at most once with the same arguments. If it fails',
     'again, say that feed has no data right now (it may not have been collected yet), answer',
     'from the other tools if they help, and do not suggest checking system status.',
+    // A count must match the list under it ("14 reported" over 12 bullets).
+    'When you give a count, list every item it counts, or say how many you show',
+    '(for example "12 of 14 shown") and offer the rest.',
     // Students take the wall's answers as fact: keep data and inference apart.
     'Report fields as the data gives them (a status of "unknown" stays unknown) and do',
     'not add assignments, statuses or numbers the tools did not return. If you infer',
