@@ -78,6 +78,18 @@ public.
 To roll by hand instead: `oc rollout restart deploy/worldmonitor`.
 
 
+## Pausing and resuming
+
+```bash
+./deploy.sh --sleep   # scale everything to 0 and suspend the CronJobs
+./deploy.sh --wake    # bring it back (also after the Sandbox idler)
+```
+
+`--sleep` keeps volumes, secrets and config, and stops everything that could
+call the AI model, including the scheduled jobs (`oc scale` alone leaves
+CronJobs running). `--wake` resumes only the CronJobs `--sleep` suspended. The
+relay needs a few minutes after waking to refill satellite and fleet data.
+
 ## The AIS relay requires a key to start
 
 `ais-relay` hard-exits at startup without `AISSTREAM_API_KEY` — it does not
