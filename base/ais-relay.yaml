@@ -18,6 +18,9 @@ metadata:
         "fieldPath":"spec.template.spec.containers[?(@.name==\"relay\")].image",
         "pause":"false"}]
 spec:
+  # Keep 3 old ReplicaSets (rollback needs one), not the default 10: the
+  # Developer Sandbox allows 30 ReplicaSets per project in total.
+  revisionHistoryLimit: 3
   replicas: 1
   selector:
     matchLabels:
