@@ -63,6 +63,7 @@ wall and the panel's suggested questions:
 | "Where are the carrier strike groups?" | `get_country_brief_section` section `fleet` (weekly USNI report; the panel's brief points the model at it) |
 | "Highest escalation risk today?" | `get_hotspot_escalation`, `get_military_posture`, `get_forecast_theaters` |
 | "Brief me on the Taiwan Strait" | `get_country_brief`, `get_military_posture`, `get_maritime_activity`, `get_chokepoint_status`, `get_conflict_events` |
+| "What cyberattacks were reported this week?" | `get_cyber_incidents` (the map's Cyber Incidents layer; the panel's brief points the model at it rather than `get_cyber_threats`) |
 | Crisis Desk | `get_conflict_events`, `get_military_posture`, `get_military_surge`, `get_country_risk`, `get_news_intelligence`, `get_cyber_incidents` |
 | Supply-Chain Risk | `get_chokepoint_status`, `get_chokepoint_dependencies`, `get_supply_chain_data`, `get_market_data` |
 | Energy Security | `get_energy_intelligence`, `get_chokepoint_status`, `get_infrastructure_status` |
