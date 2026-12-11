@@ -101,7 +101,8 @@ RUN set -e; f=scripts/seed-gdelt-intel.mjs; \
 # replace the group's carrier: on Dec. 7, 2026 Carrier Strike Group 10 came
 # out led by Theodore Roosevelt with Bush as an escort, and CSG 9 had the
 # Makin Island ARG and eleven independent deployers as escorts. The patch
-# replaces usniParseArticle() (guarded by a hash of upstream's version) and
+# replaces usniParseArticle() and usniDetectStatus() (each guarded by a hash
+# of upstream's version) and
 # the regression test, built on that article's structure, must pass.
 RUN node containers/usni-fleet-parser/patch.mjs \
  && node --test containers/usni-fleet-parser/dec7.test.mjs

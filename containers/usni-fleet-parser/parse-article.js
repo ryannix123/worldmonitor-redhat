@@ -7,7 +7,11 @@ function usniParseArticle(html, articleUrl, articleDate, articleTitle) {
   // amphibious ships outside an amphibious group, and the "Additionally,
   // deployed warships in the region include:" list are not members. A
   // vessel's strikeGroup comes from that membership, not from where it is
-  // first mentioned.
+  // first mentioned. Membership comes from USNI's roster markup (a bold
+  // label such as "Carrier", and bulleted ship lists), not narrative
+  // paragraphs: USNI ends one group's section with the paragraph that
+  // introduces the next group ("Strike Group 9 is composed of ... USS Chosin").
+  // A section with no such markup falls back to every mention.
   const warnings = [];
   const vessels = [];
   const vesselByKey = new Map();
@@ -19,6 +23,19 @@ function usniParseArticle(html, articleUrl, articleDate, articleTitle) {
     .replace(/<figcaption[\s\S]*?<\/figcaption>/gi, ' ')
     .replace(/<(p|div|span)[^>]*class="[^"]*caption[^"]*"[^>]*>[\s\S]*?<\/\1>/gi, ' ');
   const memberships = [];
+  const ownStatus = new Set();
+  // Status from the ship's own paragraph or list item first ("USS Tripoli is
+  // in port in Sasebo" must not make the next ship in that section in-port),
+  // then from the whole section.
+  const blockAround = (html, idx) => {
+    const openRe = /<(?:p|li|div|figcaption)\b[^>]*>/gi;
+    let from = 0, m;
+    while ((m = openRe.exec(html)) !== null && m.index <= idx) from = m.index;
+    const closeRe = /<\/(?:p|li|div|figcaption)>/gi;
+    closeRe.lastIndex = idx;
+    const close = closeRe.exec(html);
+    return html.slice(from, close ? close.index : html.length);
+  };
 
   let battleForceSummary;
   const tableMatch = html.match(/<table[^>]*>([\s\S]*?)<\/table>/i);
@@ -62,10 +79,16 @@ function usniParseArticle(html, articleUrl, articleDate, articleTitle) {
         const shipName = match[2].trim();
         const hullNumber = match[3].trim();
         const key = `${regionName}|${hullNumber.toUpperCase()}`;
+        const own = usniDetectStatus(usniStripHtml(blockAround(section, match.index)));
         if (!vesselByKey.has(key)) {
-          const v = { name: `${prefix} ${shipName}`, hullNumber, vesselType: usniHullToType(hullNumber), region: regionName, regionLat, regionLon, deploymentStatus, homePort, strikeGroup: '', activityDescription: activityDesc, articleUrl, articleDate };
+          const v = { name: `${prefix} ${shipName}`, hullNumber, vesselType: usniHullToType(hullNumber), region: regionName, regionLat, regionLon, deploymentStatus: own !== 'unknown' ? own : deploymentStatus, homePort, strikeGroup: '', activityDescription: activityDesc, articleUrl, articleDate };
           vessels.push(v);
           vesselByKey.set(key, v);
+          if (own !== 'unknown') ownStatus.add(key);
+        } else if (own !== 'unknown' && !ownStatus.has(key)) {
+          // First mention (often a photo caption) said nothing; this one does.
+          vesselByKey.get(key).deploymentStatus = own;
+          ownStatus.add(key);
         }
       }
 
@@ -74,9 +97,13 @@ function usniParseArticle(html, articleUrl, articleDate, articleTitle) {
       const roster = stripCaptions(cut === -1 ? body : body.slice(0, cut));
       const rosterText = usniStripHtml(roster);
       const amphibGroup = /amphibious|\bARG\b|expeditionary/i.test(sg.name);
+      const blocks = (roster.match(/<p\b[^>]*>[\s\S]*?<\/p>|<li\b[^>]*>[\s\S]*?<\/li>/gi) || [])
+        .filter((b) => /^<li/i.test(b) || /<(?:b|strong)\b/i.test(b));
+      const structured = blocks.join('\n');
+      const rosterSource = shipPattern().test(structured) ? structured : roster;
       const mentions = [];
       const rosterRegex = shipPattern();
-      while ((match = rosterRegex.exec(roster)) !== null) {
+      while ((match = rosterRegex.exec(rosterSource)) !== null) {
         const hull = match[3].trim();
         mentions.push({ label: `${match[1].toUpperCase()} ${match[2].trim()} (${hull})`, name: match[2].trim(), hull, type: usniHullToType(hull) });
       }
