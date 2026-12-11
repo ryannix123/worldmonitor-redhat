@@ -265,8 +265,14 @@ jobs:
       - name: Generate SBOM
         run: |
           set -euo pipefail
-          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh \
-            | sh -s -- -b /usr/local/bin
+          # GitHub sometimes answers the installer's release lookup with a 5xx;
+          # retry instead of failing the whole image build on a blip.
+          for attempt in 1 2 3; do
+            curl -sSfL --retry 3 https://raw.githubusercontent.com/anchore/syft/main/install.sh \
+              | sh -s -- -b /usr/local/bin && break
+            [ "$attempt" = 3 ] && { echo "::error::syft install failed 3 times"; exit 1; }
+            echo "syft install failed (attempt $attempt), retrying in 30s"; sleep 30
+          done
           syft "oci-archive:image-${{ matrix.arch }}.tar" \
             -o "spdx-json=sbom-${{ matrix.arch }}.spdx.json" \
             -o table
@@ -481,7 +487,14 @@ jobs:
           podman save --format oci-archive \
             -o "relay-${{ matrix.arch }}.tar" \
             "localhost/${RELAY_IMAGE}:${{ matrix.arch }}"
-          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
+          # GitHub sometimes answers the installer's release lookup with a 5xx;
+          # retry instead of failing the whole image build on a blip.
+          for attempt in 1 2 3; do
+            curl -sSfL --retry 3 https://raw.githubusercontent.com/anchore/syft/main/install.sh \
+              | sh -s -- -b /usr/local/bin && break
+            [ "$attempt" = 3 ] && { echo "::error::syft install failed 3 times"; exit 1; }
+            echo "syft install failed (attempt $attempt), retrying in 30s"; sleep 30
+          done
           curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
           syft "oci-archive:relay-${{ matrix.arch }}.tar" \
             -o "spdx-json=sbom-relay-${{ matrix.arch }}.spdx.json" -o table
@@ -652,7 +665,14 @@ jobs:
           podman save --format oci-archive \
             -o "redis-rest-${{ matrix.arch }}.tar" \
             "localhost/${PROXY_IMAGE}:${{ matrix.arch }}"
-          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
+          # GitHub sometimes answers the installer's release lookup with a 5xx;
+          # retry instead of failing the whole image build on a blip.
+          for attempt in 1 2 3; do
+            curl -sSfL --retry 3 https://raw.githubusercontent.com/anchore/syft/main/install.sh \
+              | sh -s -- -b /usr/local/bin && break
+            [ "$attempt" = 3 ] && { echo "::error::syft install failed 3 times"; exit 1; }
+            echo "syft install failed (attempt $attempt), retrying in 30s"; sleep 30
+          done
           curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
           syft "oci-archive:redis-rest-${{ matrix.arch }}.tar" \
             -o "spdx-json=sbom-redis-rest-${{ matrix.arch }}.spdx.json" -o table
