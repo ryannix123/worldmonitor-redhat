@@ -2,25 +2,30 @@
 # Daily image check for the prebuilt-image overlay (sandbox-quay).
 #
 # The OpenShift counterpart of podman-auto-update on the NUC. Each Deployment
-# below follows a Quay tag (such as :latest) but runs a pinned digest
-# (repo@sha256:...). When Quay's digest for the tag changes, the job pins the
-# new digest, which rolls the Deployment. Nothing changes when Quay has
-# nothing new.
+# below runs a Quay tag (such as :latest) with imagePullPolicy: Always. The job
+# asks Quay for the tag's current digest and compares it with the digest it
+# last rolled out, recorded on the Deployment as wm-image-digest/<container>.
+# When they differ it restarts the Deployment (which pulls the tag again) and,
+# once the rollout is ready, records the new digest. Nothing changes when Quay
+# has nothing new.
 #
-# Pinning is what makes rollback real. If a new image isn't ready in time,
-# `oc rollout undo` returns to the previous pinned digest, so even a
-# Recreate Deployment (OpenClaw) or a pod the Sandbox idler restarts later
-# comes back on the old image, not on whatever the tag points at now.
+# It follows tags and never pins digests. Pinning (Dec. 2026) broke pulls the
+# same day: CI assembles `latest` from unlabeled image copies that Quay deletes
+# once `latest` moves, so a pinned digest went "manifest unknown" after the
+# next build. Deployments left pinned by that version are moved back to the
+# tag they followed (wm-image-follow/<container>).
 #
-# Which tag a Deployment follows is kept in an annotation on the Deployment,
-# wm-image-follow/<container>. Setting a container back to a tag (as
-# `oc apply -k` / deploy.sh does, or `oc set image ...:openclaw-2026.12.6-1`)
-# makes that the tag to follow. A digest pinned by hand, without the
-# annotation, is left alone.
+# Rollback: if a new image isn't ready in time, `oc rollout undo` returns to
+# the previous pod template. For a RollingUpdate Deployment the old pod is
+# still running the old image, so that is a real rollback. OpenClaw uses
+# Recreate, so its old pod is already gone and any new pod pulls the tag
+# again; the job reports it and exits 1, and the fix is to pin OpenClaw to a
+# known version tag. The digest is recorded only after a good rollout, so a
+# failed update is retried the next night.
 #
-# A tag that isn't pinned yet (right after deploy.sh) is first pinned to the
-# digest its pods are running, then moved to the new digest, so there is
-# always a known-good revision to return to.
+# On a Deployment with no recorded digest (first run, or after deploy.sh), the
+# job compares Quay with the digest the running pods report, and records it
+# without a restart when they match.
 #
 # Ordered so the dashboard's dependencies go first and OpenClaw goes last:
 # OpenClaw holds an MCP session to the dashboard, so it restarts whenever the
@@ -30,8 +35,8 @@ set -u
 DEPLOYMENTS="${DEPLOYMENTS:-redis-rest ais-relay worldmonitor openclaw}"
 WATCH_PREFIX="${WATCH_PREFIX:-quay.io/}"
 ROLLOUT_TIMEOUT="${ROLLOUT_TIMEOUT:-600s}"
-FOLLOW="wm-image-follow"       # Deployment annotation: wm-image-follow/<container>
-LEGACY="wm-image-digest"       # pod-template annotation from the first version
+KEY="wm-image-digest"          # Deployment annotation: wm-image-digest/<container>
+FOLLOW="wm-image-follow"       # left by the digest-pinning version
 export HOME="${HOME:-/tmp}"
 [ -w "$HOME" ] || export HOME=/tmp
 
@@ -43,41 +48,34 @@ esac
 log() { echo "[image-update] $*"; }
 short() { printf '%s' "${1:7:12}"; }
 
-# repo:tag -> repo (a colon after the last slash is a tag; one before it is a port)
-repo_of() {
-  local ref="${1%@*}" last="${1##*/}"
-  case "$last" in *:*) ref="${ref%:*}" ;; esac
-  printf '%s\n' "$ref"
-}
-
-# Digest Quay serves for a tag: the manifest list digest for multi-arch tags,
-# the image digest otherwise. Also sets PLATFORM_DIGEST (this architecture's
-# image), which is what a pod's imageID may show instead.
+# Digest Quay serves for a tag (the manifest list digest for multi-arch tags);
+# PLATFORM_DIGEST is this architecture's image, which a pod's imageID may show.
+QUAY_DIGEST=""
 PLATFORM_DIGEST=""
 quay_digest() {
-  local out line digest=""
+  local out line
+  QUAY_DIGEST=""; PLATFORM_DIGEST=""
   if ! out="$(oc image info "$1" --filter-by-os="linux/$ARCH" 2>&1)"; then
     log "could not read $1 from the registry: $(printf '%s' "$out" | tail -n 1)"
     return 1
   fi
   while IFS= read -r line; do
     case "$line" in
-      "Digest:"*)        PLATFORM_DIGEST="${line##* }"; digest="$PLATFORM_DIGEST" ;;
-      "Manifest List:"*) digest="${line##* }" ;;
+      "Digest:"*)        PLATFORM_DIGEST="${line##* }"; QUAY_DIGEST="$PLATFORM_DIGEST" ;;
+      "Manifest List:"*) QUAY_DIGEST="${line##* }" ;;
     esac
   done <<< "$out"
-  [[ "$digest" == sha256:* ]] || { log "no digest in the registry's answer for $1"; return 1; }
-  QUAY_DIGEST="$digest"
+  [[ "$QUAY_DIGEST" == sha256:* ]] || { log "no digest in the registry's answer for $1"; return 1; }
 }
 
-# Digest the Deployment's running pods report for a container, if any.
+# Digest the Deployment's running pods report for a container, if any. Only a
+# registry digest (repo@sha256:...) counts; a bare image ID does not.
 running_digest() {   # deployment container
   local sel id
   sel="$(oc get deploy "$1" -o go-template='{{range $k, $v := .spec.selector.matchLabels}}{{$k}}={{$v}},{{end}}' 2>/dev/null)"
   [ -n "$sel" ] || return 1
   id="$(oc get pods -l "${sel%,}" --field-selector=status.phase=Running \
         -o jsonpath="{range .items[*]}{range .status.containerStatuses[?(@.name==\"$2\")]}{.imageID}{\"\\n\"}{end}{end}" 2>/dev/null | head -n 1)"
-  # Only a registry digest (repo@sha256:...) is pullable; a bare image ID is not.
   [[ "$id" =~ @(sha256:[0-9a-f]{64}) ]] || return 1
   printf '%s\n' "${BASH_REMATCH[1]}"
 }
@@ -86,18 +84,7 @@ annotation() {   # deployment key
   oc get deploy "$1" -o "jsonpath={.metadata.annotations.$2}" 2>/dev/null
 }
 
-# Pin one container to repo@digest and record the tag it follows.
-pin() {   # deployment container follow digest
-  local repo
-  repo="$(repo_of "$3")"
-  oc patch deploy "$1" --type=strategic -p "{
-    \"metadata\":{\"annotations\":{\"$FOLLOW/$2\":\"$3\"}},
-    \"spec\":{\"template\":{
-      \"metadata\":{\"annotations\":{\"$LEGACY/$2\":null}},
-      \"spec\":{\"containers\":[{\"name\":\"$2\",\"image\":\"$repo@$4\"}]}}}}" >/dev/null
-}
-
-roll() {   # deployment, after its template changed
+roll() {   # deployment, after it was restarted or its template changed
   local d="$1" replicas
   replicas="$(oc get deploy "$d" -o jsonpath='{.spec.replicas}' 2>/dev/null)"
   if [ "${replicas:-0}" = "0" ]; then
@@ -110,7 +97,12 @@ roll() {   # deployment, after its template changed
   fi
   log "$d: not ready after $ROLLOUT_TIMEOUT, rolling back"
   if oc rollout undo "deploy/$d" >/dev/null 2>&1; then
-    log "$d: rolled back to the previous image"
+    if [ "$(oc get deploy "$d" -o jsonpath='{.spec.strategy.type}' 2>/dev/null)" = "Recreate" ]; then
+      log "$d: rolled back, but it uses Recreate: its new pod pulls the same tag again." \
+          "Pin it to a known version tag (oc set image ...) until a fixed image is published."
+    else
+      log "$d: rolled back; the old pod kept running the previous image"
+    fi
   else
     log "$d: rollback failed, check: oc rollout history deploy/$d"
   fi
@@ -126,8 +118,9 @@ for d in $DEPLOYMENTS; do
     continue
   fi
 
-  changed=""
-  # Read the container list up front: pin/roll below change the Deployment.
+  restart=""        # a restart is needed (the template is unchanged)
+  template_changed=""
+  record=""         # "container=digest" pairs to record after a good rollout
   containers="$(oc get deploy "$d" -o jsonpath='{range .spec.template.spec.containers[*]}{.name}{" "}{.image}{" "}{.imagePullPolicy}{"\n"}{end}')"
   while read -r name image policy; do
     [ -n "$name" ] || continue
@@ -139,48 +132,41 @@ for d in $DEPLOYMENTS; do
         log "$d/$name: pinned by hand to ${image#*@}, leaving it alone"
         continue
       fi
-      current="${image#*@}"
-    else
-      follow="$image"
-      current=""
-      [ "$policy" = "Always" ] || \
-        log "$d/$name: imagePullPolicy is ${policy:-unset}; the pinned digest makes that moot"
+      # Left pinned by the digest-pinning version: go back to the tag.
+      log "$d/$name: unpinning, back to $follow"
+      oc set image "deploy/$d" "$name=$follow" >/dev/null && template_changed=1
+      oc annotate deploy "$d" "$FOLLOW/$name-" >/dev/null 2>&1 || true
+      image="$follow"
     fi
+    [ "$policy" = "Always" ] || log "$d/$name: imagePullPolicy is ${policy:-unset}, so a restart may reuse the cached image"
 
-    quay_digest "$follow" || continue
+    quay_digest "$image" || continue
     new="$QUAY_DIGEST"
-    platform="$PLATFORM_DIGEST"
+    old="$(annotation "$d" "$KEY/$name")"
 
-    if [ -z "$current" ]; then
-      # Following a bare tag. Pin what is running first, if it can be told,
-      # so the update below has a revision to roll back to.
+    if [ -z "$old" ]; then
       running="$(running_digest "$d" "$name")" || running=""
-      if [ -n "$running" ] && { [ "$running" = "$new" ] || [ "$running" = "$platform" ]; }; then
-        log "$d/$name: up to date ($(short "$new")); pinning it"
-        pin "$d" "$name" "$follow" "$new" && changed=1
+      if [ -n "$running" ] && { [ "$running" = "$new" ] || [ "$running" = "$PLATFORM_DIGEST" ]; }; then
+        log "$d/$name: up to date ($(short "$new")); recording it"
+        oc annotate deploy "$d" --overwrite "$KEY/$name=$new" >/dev/null
         continue
       fi
-      if [ -n "$running" ]; then
-        log "$d/$name: pinning the running image ($(short "$running")) before updating"
-        if pin "$d" "$name" "$follow" "$running" && roll "$d"; then
-          current="$running"
-        else
-          log "$d/$name: could not pin the running image, skipping the update"
-          failed="$failed $d"
-          continue
-        fi
-      fi
+      old="${running:-unknown}"
     fi
-
-    if [ "$current" = "$new" ] || { [ -n "$current" ] && [ "$current" = "$platform" ]; }; then
+    if [ "$old" = "$new" ]; then
       log "$d/$name: up to date ($(short "$new"))"
       continue
     fi
-    log "$d/$name: ${current:+$(short "$current") -> }$(short "$new") ($follow)"
-    pin "$d" "$name" "$follow" "$new" && changed=1
+    if [ "$old" = "unknown" ]; then
+      log "$d/$name: running image unknown -> $(short "$new") ($image)"
+    else
+      log "$d/$name: $(short "$old") -> $(short "$new") ($image)"
+    fi
+    restart=1
+    record="$record $name=$new"
   done <<< "$containers"
 
-  if [ -z "$changed" ]; then
+  if [ -z "$restart" ] && [ -z "$template_changed" ]; then
     # OpenClaw's MCP session to the dashboard does not survive a dashboard
     # restart, so restart OpenClaw after a dashboard update even when its own
     # image is unchanged.
@@ -191,7 +177,13 @@ for d in $DEPLOYMENTS; do
     continue
   fi
 
+  if [ -n "$restart" ] && [ -z "$template_changed" ]; then
+    oc rollout restart "deploy/$d" >/dev/null
+  fi
   if roll "$d"; then
+    for pair in $record; do
+      oc annotate deploy "$d" --overwrite "$KEY/${pair%%=*}=${pair#*=}" >/dev/null
+    done
     [ "$d" = "worldmonitor" ] && dashboard_rolled=1
   else
     failed="$failed $d"

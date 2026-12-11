@@ -5,8 +5,8 @@
 #   oc create job --from=cronjob/worldmonitor-image-update image-update-now
 #   oc logs -f job/image-update-now
 #
-# The ServiceAccount can read and patch Deployments and read pods in this
-# namespace only: enough to pin a digest, roll, and roll back. Nothing else.
+# The ServiceAccount can read, annotate and restart Deployments and read pods
+# in this namespace only: enough to compare digests, roll, and roll back.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -24,7 +24,7 @@ rules:
   - apiGroups: ["apps"]
     resources: ["replicasets"]
     verbs: ["get", "list"]
-  # Which digest the running pods use, before the first pin.
+  # Which digest the running pods use, when none is recorded yet.
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["get", "list"]
@@ -60,9 +60,8 @@ spec:
   failedJobsHistoryLimit: 1
   jobTemplate:
     spec:
-      # Four Deployments, up to two 10-minute rollouts each (the first pin
-      # after a deploy.sh can take two).
-      activeDeadlineSeconds: 5400
+      # Four Deployments, up to 10 minutes each to become ready.
+      activeDeadlineSeconds: 3000
       backoffLimit: 0
       template:
         metadata:
