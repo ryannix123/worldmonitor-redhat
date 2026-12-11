@@ -391,6 +391,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/upstream/containers"
           cp "$REPO/containers/Containerfile.ubi10-relay" \
              "$RUNNER_TEMP/upstream/containers/"
+          cp -r "$REPO/containers/usni-fleet-parser" "$RUNNER_TEMP/upstream/containers/"
           # A COPY source that exists in the tree but is excluded by upstream's
           # .dockerignore fails `podman build` (exit 125) before any RUN step —
           # .npmrc did exactly this on 2026-10-04. Check every explicit COPY
