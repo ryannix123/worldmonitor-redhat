@@ -21,6 +21,7 @@
       "search_intel_history",
       "get_country_brief",
       "get_country_risk",
+      "get_country_brief_section",
       "get_airspace",
       "get_global_air_activity",
       "get_chokepoint_status",
