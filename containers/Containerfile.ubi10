@@ -107,10 +107,19 @@ RUN node containers/patch-country-overrides.mjs
 # positions (stamped with the report date) dropped off the map; they are now
 # exempt from the time filter in all three renderers. The 3D globe's layer
 # checkboxes now follow preset changes (a layer turned off no longer looks
-# checked), and Crisis Desk keeps Orbital Surveillance on.
+# checked), and Crisis Desk keeps Orbital Surveillance on and turns on Cyber
+# Incidents.
 # Guarded: exits 1 if any anchor moves, so the nightly fails rather than
 # shipping a silent no-op.
 RUN node containers/patch-map-views.mjs
+
+# --- Ask: a tool for the Cyber Incidents layer -------------------------------
+# Upstream's Cyber Incidents layer (#12351) has no MCP tool yet (deferred until
+# its seeder has run in production), so Ask couldn't answer questions about
+# it. Adds get_cyber_incidents, a read of the same snapshot the map draws.
+# Steps aside if upstream ships its own.
+RUN node containers/patch-mcp-cyber-incidents.mjs
+
 # (A third patch, reversing the Country Instability rings for the globe, lived
 # here from 2026-11-06 until upstream shipped the same fix in #10568 on
 # 2026-11-12; its guard failed the nightly as designed and it was removed.)

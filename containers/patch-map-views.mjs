@@ -16,9 +16,10 @@
 //    unchecked). Turning it back on then takes uncheck + recheck. The 2D map
 //    already syncs its checkboxes in setLayers(); this does the same.
 //
-// 3. Crisis Desk keeps Orbital Surveillance on. The preset turns off every
-//    layer it doesn't list; for this deployment's audience satellite coverage
-//    belongs with conflict and posture.
+// 3. Crisis Desk keeps Orbital Surveillance on and turns on Cyber Incidents.
+//    The preset turns off every layer it doesn't list; for this deployment's
+//    audience satellite coverage and reported cyberattacks belong with
+//    conflict and posture.
 //
 // Guarded like patch-country-overrides.mjs: every anchor must match exactly
 // once and the fix must not already be present, or the build fails so a human
@@ -82,10 +83,14 @@ patch('src/components/GlobeMap.ts', 'layer checkboxes follow setLayers (globe)',
   '      if (toggle && toggle.checked !== !!value) toggle.checked = !!value;\n' +
   '    }\n');
 
-// --- 3. Crisis Desk includes Orbital Surveillance ---------------------------
-patch('src/services/mission-presets.ts', 'Crisis Desk keeps satellites',
+// --- 3. Crisis Desk includes Orbital Surveillance and Cyber Incidents -------
+if (!/cyberIncidents:\s*def\('cyberIncidents'/.test(load('src/config/map-layer-definitions.ts'))) {
+  console.error('[patch-map-views] the cyberIncidents layer is gone from map-layer-definitions.ts; update part 3');
+  failed = true;
+}
+patch('src/services/mission-presets.ts', 'Crisis Desk keeps satellites, adds cyber incidents',
   "      'natural',\n      'ciiChoropleth',\n    ],\n  },\n  {\n    id: 'supply-chain-risk',\n",
-  `      'natural',\n      'ciiChoropleth',\n      'satellites', // ${TAG}\n    ],\n  },\n  {\n    id: 'supply-chain-risk',\n`);
+  `      'natural',\n      'ciiChoropleth',\n      'satellites', // ${TAG}\n      'cyberIncidents', // ${TAG}\n    ],\n  },\n  {\n    id: 'supply-chain-risk',\n`);
 
 if (failed) process.exit(1);
 for (const [file, src] of files) writeFileSync(file, src);
