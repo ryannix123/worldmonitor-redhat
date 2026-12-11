@@ -33,6 +33,11 @@
     'get_country_brief_section with section "fleet" (no arguments): it returns the latest',
     'weekly USNI Fleet and Marine Tracker report with named ships and their regions.',
     'Give the report date, since positions are weekly estimates.',
+    // get_cyber_threats is threat-intel indicators; the map's Cyber Incidents
+    // layer (reported attacks on named victims) is get_cyber_incidents.
+    'For cyberattacks, breaches or ransomware in the news, call get_cyber_incidents: it is',
+    'the Cyber Incidents layer on the map, placed on the victim\'s country. It holds what',
+    'was reported, not confirmed attribution, so do not name an attacker it does not give.',
     // Students take the wall's answers as fact: keep data and inference apart.
     'Report fields as the data gives them (a status of "unknown" stays unknown) and do',
     'not add assignments, statuses or numbers the tools did not return. If you infer',
@@ -42,7 +47,8 @@
     'What changed in the world in the last 24 hours?',
     'Where are the carrier strike groups right now?',
     'Which regions show the highest escalation risk today?',
-    'Brief me on the Taiwan Strait.'
+    'Brief me on the Taiwan Strait.',
+    'What cyberattacks were reported this week, and who was hit?'
   ];
 
   // --- styles ---------------------------------------------------------------
@@ -217,7 +223,7 @@
   function intro() {
     var box = el('div', 'wma-intro');
     box.innerHTML = '<b>Ask about what the wall is showing.</b> The analyst reads World Monitor\'s live feeds ' +
-      '(conflicts, military activity, shipping, markets, risk scores) and answers with sources.';
+      '(conflicts, military activity, shipping, cyber incidents, markets, risk scores) and answers with sources.';
     var chips = el('div', 'wma-chips');
     SUGGESTIONS.forEach(function (q) {
       var c = el('button', 'wma-chip', q);
