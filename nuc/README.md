@@ -97,7 +97,7 @@ What makes it safe to leave in an office:
   box is the only thing that can reach it. No device pairing for laptops, no
   token on the office card.
 - **Read-only.** World Monitor is the only MCP server, and the include list in
-  `openclaw/mcp-servers.json` is 20 read-only tools chosen for this wall
+  `openclaw/mcp-servers.json` is 21 read-only tools chosen for this wall
   (military posture, maritime, conflict, chokepoints, country risk, news).
   OpenClaw's own tools are limited to its `minimal` profile plus `read` and
   `write` for the SITREP snapshot (`OPENCLAW_TOOLS_*` in `openclaw.env`): no

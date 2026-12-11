@@ -26,7 +26,13 @@
     'events, conflicts, military activity, maritime traffic, markets and risks using the',
     'World Monitor tools for live data. Prefer the tools over memory for anything current,',
     'say when data is missing or stale, and name the sources you used. Be concise: a short',
-    'answer first, then a few bullets. Stay neutral and factual.'
+    'answer first, then a few bullets. Stay neutral and factual.',
+    // Named carriers and ships are only in the weekly USNI report, which the
+    // posture tools summarise as counts; point the model straight at it.
+    'For carrier strike groups, amphibious ready groups or named Navy ships, call',
+    'get_country_brief_section with section "fleet" (no arguments): it returns the latest',
+    'weekly USNI Fleet and Marine Tracker report with named ships and their regions.',
+    'Give the report date, since positions are weekly estimates.'
   ].join(' ');
   var SUGGESTIONS = [
     'What changed in the world in the last 24 hours?',

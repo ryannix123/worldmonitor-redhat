@@ -42,7 +42,7 @@ appears. Prerequisites are the playbook's own: `ansible-core`,
   reads it as an *optional* Secret key: without OpenClaw there's no token, `/ask/`
   answers 404 and no button is shown.
 - **Read-only tools.** OpenClaw's MCP allowlist is the same one the NUC kit
-  uses (`nuc/openclaw/mcp-servers.json`): 20 read-only World Monitor tools
+  uses (`nuc/openclaw/mcp-servers.json`): 21 read-only World Monitor tools
   chosen for this wall. OpenClaw's own tools are limited to its `minimal`
   profile (no shell, files, browser or gateway maintenance), which also keeps
   each question's prompt small. It authenticates with its own key, `WORLDMONITOR_MCP_KEY`,
