@@ -17,6 +17,16 @@ on:
         description: 'Upstream ref to build (overrides upstream.env)'
         required: false
 
+# One build per branch at a time. Every tag is named after the UPSTREAM commit
+# (latest, relay-latest, <sha>-amd64 ...), so two runs from merges seconds apart
+# push the same tags, and whichever finishes last wins. On 2026-12-11 #74's run
+# finished after #75's and put images without #75 on latest and relay-latest.
+# Queued, not cancelled: a running build finishes, the newest waiting one runs
+# next (GitHub keeps only the newest pending run, which includes the others).
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   REGISTRY: quay.io
   IMAGE_NS: ryan_nix
