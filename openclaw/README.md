@@ -61,8 +61,10 @@ wall and the panel's suggested questions:
 |---|---|
 | "What changed in the last 24 hours?" | `get_world_brief`, `get_alert_digest`, `get_intel_timeline` |
 | "Where are the carrier strike groups?" | `get_country_brief_section` section `fleet` (weekly USNI report; the panel's brief points the model at it) |
+| "Where are the Marine Expeditionary Units?" | `get_country_brief_section` section `fleet`: each amphibious ready group is named with its embarked MEU (added by `containers/usni-fleet-parser/`) |
+| "Which countries have new embassy or evacuation warnings?" | `get_news_intelligence` (government security advisories), `get_country_risk` |
 | "Highest escalation risk today?" | `get_hotspot_escalation`, `get_military_posture`, `get_forecast_theaters` |
-| "Brief me on the Taiwan Strait" | `get_country_brief`, `get_military_posture`, `get_maritime_activity`, `get_chokepoint_status`, `get_conflict_events` |
+| "Brief me on the First Island Chain" (Japan, Taiwan, Philippines; replaced the Taiwan Strait question) | `get_country_brief`, `get_military_posture`, `get_maritime_activity`, `get_chokepoint_status`, `get_conflict_events` |
 | "What cyberattacks were reported this week?" | `get_cyber_incidents` (the map's Cyber Incidents layer; the panel's brief points the model at it rather than `get_cyber_threats`) |
 | Crisis Desk | `get_conflict_events`, `get_military_posture`, `get_military_surge`, `get_country_risk`, `get_news_intelligence`, `get_cyber_incidents` |
 | Supply-Chain Risk | `get_chokepoint_status`, `get_chokepoint_dependencies`, `get_supply_chain_data`, `get_market_data` |

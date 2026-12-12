@@ -29,10 +29,17 @@
     'answer first, then a few bullets. Stay neutral and factual.',
     // Named carriers and ships are only in the weekly USNI report, which the
     // posture tools summarise as counts; point the model straight at it.
-    'For carrier strike groups, amphibious ready groups or named Navy ships, call',
-    'get_country_brief_section with section "fleet" (no arguments): it returns the latest',
-    'weekly USNI Fleet and Marine Tracker report with named ships and their regions.',
-    'Give the report date, since positions are weekly estimates.',
+    'For carrier strike groups, amphibious ready groups, Marine Expeditionary Units (MEUs)',
+    'or named Navy ships, call get_country_brief_section with section "fleet" (no',
+    'arguments): it returns the latest weekly USNI Fleet and Marine Tracker report with',
+    'named ships and their regions. An amphibious ready group\'s name includes its embarked',
+    'MEU when the report states one. Give the report date, since positions are weekly estimates.',
+    // Marine-option midshipmen: a MEU's core missions are crisis response
+    // (evacuating Americans, embassy reinforcement) and disaster relief.
+    'For embassy, evacuation or travel warnings, use the government security advisories',
+    'in get_news_intelligence (filter by country when one is named) and get_country_risk.',
+    'The First Island Chain means Japan (including Okinawa), Taiwan and the Philippines:',
+    'cover each, with military posture, maritime activity and chokepoints.',
     // get_cyber_threats is threat-intel indicators; the map's Cyber Incidents
     // layer (reported attacks on named victims) is get_cyber_incidents.
     'For cyberattacks, breaches or ransomware in the news, call get_cyber_incidents: it is',
@@ -56,7 +63,9 @@
     'What changed in the world in the last 24 hours?',
     'Where are the carrier strike groups right now?',
     'Which regions show the highest escalation risk today?',
-    'Brief me on the Taiwan Strait.',
+    'Brief me on the First Island Chain.',
+    'Where are the Marine Expeditionary Units right now?',
+    'Which countries have new embassy or evacuation warnings?',
     'What cyberattacks were reported this week, and who was hit?'
   ];
 
