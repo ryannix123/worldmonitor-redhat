@@ -81,7 +81,9 @@ for a in "$@"; do
     *)              ARGV+=("$a") ;;
   esac
 done
-set -- "${ARGV[@]}"
+# ${ARGV[@]+...}: bash 3.2 (macOS) with set -u treats an empty array as unbound,
+# so "./deploy.sh --wake" alone failed with "ARGV[@]: unbound variable".
+set -- ${ARGV[@]+"${ARGV[@]}"}
 
 while getopts ":e:E:o:dsh" opt; do
   case "$opt" in
