@@ -124,6 +124,77 @@ function usniParseArticle(html, articleUrl, articleDate, articleTitle) {
     }
   }
 
+  // Amphibious ready groups. USNI describes them in prose ("The Boxer
+  // Amphibious Ready Group ... The group includes ... and the 11th Marine
+  // Expeditionary Unit."), not under an <h3>, so the loop above makes no group
+  // for them. Build one per ARG named after a ship in this report, from the
+  // sentences that name it (and a following "The group includes" sentence),
+  // with amphibious ships only. The strike-group record has no field for the
+  // landing force, so an embarked MEU the report states goes in the name, the
+  // way the Navy writes it: "Boxer Amphibious Ready Group / 11th Marine
+  // Expeditionary Unit". Captions are ignored.
+  const amphibs = vessels.filter((v) => v.vesselType === 'amphibious');
+  const shipKey = (s) => s.toLowerCase().replace(/^\s*(?:uss|usns)\s+/, '').replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]/g, '');
+  const oneEdit = (a, b) => {
+    // USNI misspells a ship now and then ("John P. Mutha"): allow one edit on long names.
+    if (a === b) return true;
+    if (Math.min(a.length, b.length) < 8 || Math.abs(a.length - b.length) > 1) return false;
+    let i = 0, j = 0, edits = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++edits > 1) return false;
+      if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+    }
+    return edits + (a.length - i) + (b.length - j) <= 1;
+  };
+  const findAmphib = (text) => { const k = shipKey(text); return k ? amphibs.find((v) => oneEdit(shipKey(v.name), k)) : undefined; };
+  const args = new Map();
+  const argText = usniStripHtml(stripCaptions(html));
+  // A period ends a sentence after a word ending in 2+ lowercase letters, a digit or a
+  // bracket, so "John P. Murtha", "U.S." and "Norfolk, Va." do not split.
+  const sentences = argText.split(/(?<=[a-z]{2}|[\d)])\.\s+(?=[A-Z])/);
+  let previous = null;
+  for (const sentence of sentences) {
+    let arg = null;
+    const argRe = /((?:[A-Z][\w.'’-]*\s+){1,5})(?:Amphibious Ready Group|ARG)\b/g;
+    let m;
+    while ((m = argRe.exec(sentence)) !== null) {
+      // The flagship names the group: the longest ship name the capture ends with.
+      const words = m[1].trim().split(/\s+/);
+      let flag;
+      for (let w = 0; w < words.length && !flag; w++) {
+        const k = shipKey(words.slice(w).join(' '));
+        flag = amphibs.find((v) => shipKey(v.name) === k);
+      }
+      if (!flag) continue;
+      const key = shipKey(flag.name);
+      if (!args.has(key)) args.set(key, { flag, members: [flag], meu: '' });
+      arg = args.get(key);
+      break;
+    }
+    if (!arg && previous && /^(?:The|This) group\b/.test(sentence.trim())) arg = previous;
+    previous = arg;
+    if (!arg) continue;
+    const add = (v) => { if (v && !arg.members.includes(v)) arg.members.push(v); };
+    const named = shipPattern();
+    while ((m = named.exec(sentence)) !== null) add(findAmphib(m[2]));
+    const list = sentence.match(/\b(?:includes?|is composed of|consists of)\b([\s\S]*)$/i);
+    if (list) for (const item of list[1].split(/,|\band\b/)) add(findAmphib(item.replace(/^[^A-Z]*/, '')));
+    const meus = [...new Set([...sentence.matchAll(/\b(\d+(?:st|nd|rd|th))\s+(?:Marine Expeditionary Unit|MEU)\b/g)].map((x) => x[1]))];
+    if (meus.length === 1 && !arg.meu) arg.meu = meus[0];
+  }
+  for (const { flag, members, meu } of args.values()) {
+    const base = `${flag.name.replace(/^(?:USS|USNS)\s+/, '')} Amphibious Ready Group`;
+    const flagKey = shipKey(flag.name);
+    let sg = strikeGroups.find((g) => /amphibious|\bARG\b/i.test(g.name) && shipKey(g.name).includes(flagKey));
+    if (!sg) { sg = { name: base, carrier: '', airWing: '', destroyerSquadron: '', escorts: [] }; strikeGroups.push(sg); }
+    if (meu && !/Marine Expeditionary Unit|\bMEU\b/.test(sg.name)) sg.name += ` / ${meu} Marine Expeditionary Unit`;
+    for (const v of members) {
+      sg.escorts.push(`${v.name} (${v.hullNumber})`);
+      memberships.push({ key: `${v.region}|${v.hullNumber.toUpperCase()}`, sg, status: 'unknown' });
+    }
+  }
+
   for (const sg of strikeGroups) sg.escorts = [...new Set(sg.escorts)];
   for (const { key, sg, status } of memberships) {
     const v = vesselByKey.get(key);

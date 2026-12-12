@@ -11,6 +11,12 @@
 // members from the roster markup only, roster ends at the independently
 // deployed list, vessel strikeGroup from membership.
 //
+// It also builds the amphibious ready groups, which USNI describes in prose
+// rather than under an <h3> (so upstream had none): one group per ARG named
+// after a ship in the report, amphibious ships only, with the embarked Marine
+// Expeditionary Unit in the name ("Boxer Amphibious Ready Group / 11th Marine
+// Expeditionary Unit"), since the strike-group record has no field for it.
+//
 // usniDetectStatus() (detect-status.js): "homeported in X" made every ship
 // "in-port", carriers at sea included.
 //
