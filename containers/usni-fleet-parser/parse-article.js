@@ -17,7 +17,8 @@ function usniParseArticle(html, articleUrl, articleDate, articleTitle) {
   const vesselByKey = new Map();
   const strikeGroups = [];
   const regionsSet = new Set();
-  const shipPattern = () => /(USS|USNS)\s+(?:<[^>]+>)?([^<(]+?)(?:<\/[^>]+>)?\s*\(([^)]+)\)/gi;
+  // "USS<em> Oscar Austin</em>" has no space before the tag: allow either.
+  const shipPattern = () => /(USS|USNS)(?:\s+|(?=<))(?:<[^>]+>)?\s*([^<(]+?)(?:<\/[^>]+>)?\s*\(([^)]+)\)/gi;
   const independentRe = /(?:additionally,?\s+(?:the\s+)?(?:deployed|independently|other)|independently[ -]deployed|operating independently)[^<.]{0,160}(?:includes?\b|:)/i;
   const stripCaptions = (s) => s
     .replace(/<figcaption[\s\S]*?<\/figcaption>/gi, ' ')
@@ -36,6 +37,25 @@ function usniParseArticle(html, articleUrl, articleDate, articleTitle) {
     const close = closeRe.exec(html);
     return html.slice(from, close ? close.index : html.length);
   };
+  // A period ends a sentence after a word ending in 2+ lowercase letters, a digit or a
+  // bracket, so "John P. Murtha", "U.S." and "Norfolk, Va." do not split, and not
+  // after a rank or title ("Capt. Nicholas DeLeo").
+  const splitSentences = (text) => text.split(/(?<=[a-z]{2}|[\d)])(?<!\b(?:Capt|Cmdr|Cdr|Adm|Gen|Col|Maj|Sgt|Cpl|Lt|Ens|Rep|Sen|Gov|Mt|St|Ft|No|Jr|Sr))\.\s+(?=[A-Z])/);
+  // A ship's description is its own sentence from the report ("USS Anchorage
+  // (LPD-23), assigned to the Makin Island Amphibious Ready Group, departed
+  // Monday from ... Yokosuka"), not the first 200 characters of its region's
+  // section, which is usually a photo caption about another ship. Captions are
+  // used only when the report has no other sentence about the ship.
+  const isCaption = (block) => /^<figcaption\b|^<[^>]+class="[^"]*caption/i.test(block);
+  const ownSentence = (block, shipName) => {
+    const text = usniStripHtml(block).replace(/\s+/g, ' ').replace(/\s+([.,;:])/g, '$1').trim();
+    const parts = splitSentences(text);
+    const name = shipName.replace(/\s+/g, ' ');
+    let hit = (parts.find((sentence) => sentence.includes(name)) || parts[0] || '').trim();
+    if (hit && !/[.!?]$/.test(hit)) hit += '.';
+    return hit.length > 300 ? `${hit.slice(0, 297)}...` : hit;
+  };
+  const ownDesc = new Set();
 
   let battleForceSummary;
   const tableMatch = html.match(/<table[^>]*>([\s\S]*?)<\/table>/i);
@@ -79,16 +99,28 @@ function usniParseArticle(html, articleUrl, articleDate, articleTitle) {
         const shipName = match[2].trim();
         const hullNumber = match[3].trim();
         const key = `${regionName}|${hullNumber.toUpperCase()}`;
-        const own = usniDetectStatus(usniStripHtml(blockAround(section, match.index)));
+        const block = blockAround(section, match.index);
+        const own = usniDetectStatus(usniStripHtml(block));
+        const fromText = !isCaption(block);
+        const desc = ownSentence(block, shipName) || activityDesc;
         if (!vesselByKey.has(key)) {
-          const v = { name: `${prefix} ${shipName}`, hullNumber, vesselType: usniHullToType(hullNumber), region: regionName, regionLat, regionLon, deploymentStatus: own !== 'unknown' ? own : deploymentStatus, homePort, strikeGroup: '', activityDescription: activityDesc, articleUrl, articleDate };
+          const v = { name: `${prefix} ${shipName}`, hullNumber, vesselType: usniHullToType(hullNumber), region: regionName, regionLat, regionLon, deploymentStatus: own !== 'unknown' ? own : deploymentStatus, homePort, strikeGroup: '', activityDescription: desc, articleUrl, articleDate };
           vessels.push(v);
           vesselByKey.set(key, v);
           if (own !== 'unknown') ownStatus.add(key);
-        } else if (own !== 'unknown' && !ownStatus.has(key)) {
-          // First mention (often a photo caption) said nothing; this one does.
-          vesselByKey.get(key).deploymentStatus = own;
-          ownStatus.add(key);
+          if (fromText) ownDesc.add(key);
+        } else {
+          const v = vesselByKey.get(key);
+          if (fromText && !ownDesc.has(key)) {
+            // First mention was a photo caption; the report's own sentence wins.
+            v.activityDescription = desc;
+            ownDesc.add(key);
+          }
+          if (own !== 'unknown' && !ownStatus.has(key)) {
+            // First mention (often a photo caption) said nothing; this one does.
+            v.deploymentStatus = own;
+            ownStatus.add(key);
+          }
         }
       }
 
@@ -150,9 +182,7 @@ function usniParseArticle(html, articleUrl, articleDate, articleTitle) {
   const findAmphib = (text) => { const k = shipKey(text); return k ? amphibs.find((v) => oneEdit(shipKey(v.name), k)) : undefined; };
   const args = new Map();
   const argText = usniStripHtml(stripCaptions(html));
-  // A period ends a sentence after a word ending in 2+ lowercase letters, a digit or a
-  // bracket, so "John P. Murtha", "U.S." and "Norfolk, Va." do not split.
-  const sentences = argText.split(/(?<=[a-z]{2}|[\d)])\.\s+(?=[A-Z])/);
+  const sentences = splitSentences(argText);
   let previous = null;
   for (const sentence of sentences) {
     let arg = null;

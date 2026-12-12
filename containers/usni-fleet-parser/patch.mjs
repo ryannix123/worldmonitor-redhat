@@ -17,6 +17,11 @@
 // Expeditionary Unit in the name ("Boxer Amphibious Ready Group / 11th Marine
 // Expeditionary Unit"), since the strike-group record has no field for it.
 //
+// A ship's activityDescription is its own sentence from the report (photo
+// captions only as a fallback), not the first 200 characters of its region's
+// section, which was usually a caption about another ship. Ships written
+// "USS<em> Name</em>" (no space before the tag) are no longer dropped.
+//
 // usniDetectStatus() (detect-status.js): "homeported in X" made every ship
 // "in-port", carriers at sea included.
 //

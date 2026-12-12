@@ -66,6 +66,7 @@ ${cap('Well deck operations aboard USS Makin Island (LHD-8).')}
 <ul>
 <li><span role="presentation">USS <i>John Paul Jones </i>(DDG-53), homeported at Naval Station Everett, Wash.</span></li>
 <li><span role="presentation">USS <i>Mason </i>(DDG-87), homeported at Naval Station Mayport.</span></li>
+<li>USS<em> Oscar Austin</em> (DDG-79), <span role="presentation">homeported at Naval Station Rota.</span></li>
 <li><span role="presentation">USS <i>Princeton </i>(CG-59), homeported at Naval Base San Diego.</span></li>
 <li>USS <em>Santa Barbara </em>(LCS-32), based at <span role="presentation">Naval Base San Diego.</span></li>
 </ul>
@@ -131,7 +132,7 @@ describe('USNI strike-group rosters (Dec. 7, 2026 structure)', () => {
   });
 
   it('still records every ship mentioned, once per region', () => {
-    for (const hull of ['LHA-7', 'LPD-23', 'CVN-73', 'T-AKE 6', 'CVN-77', 'CVN-71', 'CG-65', 'LHD-8', 'LPD-26', 'DDG-53', 'LCS-32', 'CVN-68']) {
+    for (const hull of ['DDG-79', 'LHA-7', 'LPD-23', 'CVN-73', 'T-AKE 6', 'CVN-77', 'CVN-71', 'CG-65', 'LHD-8', 'LPD-26', 'DDG-53', 'LCS-32', 'CVN-68']) {
       assert.ok(report.vessels.some((v) => v.hullNumber === hull), `missing ${hull}`);
     }
     assert.equal(report.vessels.filter((v) => v.hullNumber === 'CVN-71' && v.region === 'Arabian Sea').length, 1);
@@ -161,5 +162,27 @@ describe('USNI amphibious ready groups (described in prose, no <h3>)', () => {
     // An ARG whose flagship the report does not list is not invented.
     assert.equal(ship('LHD-3', 'Western Atlantic').strikeGroup, '');
     assert.ok(!report.strikeGroups.some((sg) => /Iwo Jima|31st/.test(sg.name)));
+  });
+});
+
+describe('USNI ship descriptions', () => {
+  it('is the ship\'s own sentence, not the start of its region\'s section', () => {
+    assert.equal(ship('LPD-23', 'Japan').activityDescription,
+      'USS Anchorage (LPD-23), assigned to the Makin Island Amphibious Ready Group, departed Monday from Yokosuka, Japan.');
+    assert.equal(ship('LHA-7', 'Japan').activityDescription, 'USS Tripoli (LHA-7) is in port in Sasebo, Japan.');
+  });
+
+  it('prefers the report\'s text to a photo caption that mentions the ship first', () => {
+    assert.equal(ship('CVN-73', 'Philippine Sea').activityDescription,
+      'Aircraft carrier USS George Washington (CVN-73), along with Carrier Air Wing (CVW) 5, is in the Philippine Sea.');
+  });
+
+  it('falls back to the caption for a ship the report names only there', () => {
+    assert.match(ship('T-AKE 6', 'Philippine Sea').activityDescription, /^Replenishment with USS George Washington/);
+  });
+
+  it('finds a ship written without a space before its name\'s markup (USS<em> Oscar Austin</em>)', () => {
+    assert.equal(ship('DDG-79', 'Arabian Sea').name, 'USS Oscar Austin');
+    assert.equal(ship('DDG-79', 'Arabian Sea').activityDescription, 'USS Oscar Austin (DDG-79), homeported at Naval Station Rota.');
   });
 });
