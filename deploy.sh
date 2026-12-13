@@ -343,30 +343,46 @@ fi
 mkdir -p "$SECRETS"
 
 # Generated secrets live in local files (redis.env, relay.env) that are not in
-# git. Deploying from another machine or a fresh clone used to find them
-# missing and generate NEW values, which kustomize then applied over the live
-# Secrets: Redis kept running with the old password (WRONGPASS for every new
-# pod, 2026-12-11) and every key in relay.env rotated. Restore a missing file
-# from the cluster first, the way apikeys.env already is; generate only for a
-# first install.
-restore_env_from_secret() {   # restore_env_from_secret FILE SECRET
-  local file="$1" secret="$2"
-  [[ -s "$file" ]] && ! grep -q REPLACE_ME "$file" && return 0
+# git, so each machine has its own copy. The cluster Secret is the source of
+# truth: whenever it exists, its values replace the local file before
+# kustomize runs. Otherwise a missing file (a fresh clone, 2026-12-11) or an
+# out-of-date one (a second Mac, 2026-12-13) is applied over the live Secret,
+# and the pods started afterwards no longer match the running Redis and REST
+# proxy (WRONGPASS / HTTP 401, half the panels "unavailable"). A local file
+# that differed is kept as <file>.replaced-<time>. Values are generated only
+# on a first install, when there is no Secret yet. To rotate one, change the
+# Secret itself (oc edit secret ...) and restart the pods that use it.
+# apikeys.env is different: it holds keys you enter, so it stays local-first
+# and is only restored when missing (below).
+sync_env_from_secret() {   # sync_env_from_secret FILE SECRET
+  local file="$1" secret="$2" fresh
   oc get secret "$secret" -n "$NS" >/dev/null 2>&1 || return 0
-  info "$(basename "$file") missing locally — restoring from the cluster Secret $secret"
-  oc get secret "$secret" -n "$NS" -o json \
-    | python3 -c "
+  fresh="$(oc get secret "$secret" -n "$NS" -o json | python3 -c "
 import base64, json, sys
 data = json.load(sys.stdin).get('data', {}) or {}
 for k in sorted(data):
     try: v = base64.b64decode(data[k]).decode()
     except Exception: v = ''
     print(f'{k}={v}')
-" > "$file.tmp" && mv "$file.tmp" "$file"
+")" || { echo "WARN: could not read Secret $secret; keeping the local $(basename "$file")"; return 0; }
+  [[ -n "$fresh" ]] || return 0
+  if [[ -s "$file" ]] && [[ "$(grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "$file" | sort)" == "$(printf '%s\n' "$fresh" | sort)" ]]; then
+    return 0
+  fi
+  if [[ -s "$file" ]] && ! grep -q REPLACE_ME "$file"; then
+    local backup
+    backup="${file}.replaced-$(date +%Y%m%d-%H%M%S)"
+    cp -p "$file" "$backup"
+    chmod 600 "$backup"
+    echo "WARN: $(basename "$file") differed from the cluster Secret $secret; using the cluster's values (old file kept as $(basename "$backup"))"
+  else
+    info "$(basename "$file") missing locally — restoring from the cluster Secret $secret"
+  fi
+  printf '%s\n' "$fresh" > "$file"
   chmod 600 "$file"
 }
-restore_env_from_secret "${SECRETS}/redis.env" worldmonitor-redis
-restore_env_from_secret "${SECRETS}/relay.env" worldmonitor-relay
+sync_env_from_secret "${SECRETS}/redis.env" worldmonitor-redis
+sync_env_from_secret "${SECRETS}/relay.env" worldmonitor-relay
 
 if [[ -f "${SECRETS}/redis.env" ]] && ! grep -q REPLACE_ME "${SECRETS}/redis.env"; then
   info "Redis secrets already generated"
