@@ -20,6 +20,11 @@ data:
   # Cyber layer off by default (needs threat-intel keys to be useful).
   VITE_ENABLE_CYBER_LAYER: "false"
   VITE_ENABLE_AIS: "true"
+  # Self-hosted intel-history archive (base/intel-archive.yaml). The relay and
+  # seeders send history records here; the app's search_intel_history and
+  # get_intel_timeline read from it. Only containers/patch-intel-history-env.mjs
+  # reads this name; CONVEX_SITE_URL stays unset.
+  INTEL_HISTORY_URL: "http://intel-archive:8080"
   # Self-hosted digest budget. Upstream hard-codes a 10s feed-fetch budget
   # derived from Vercel's 25s edge ceiling; one sidecar can't fetch 245 feeds
   # in 10s, so every rebuild aborts and the footer reads "stale". Our

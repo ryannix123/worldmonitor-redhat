@@ -1,0 +1,33 @@
+# World Monitor — self-hosted intel-history archive (containers/intel-archive/).
+# The relay and seeders send history records here (conflict, unrest, cyber,
+# earthquakes, ...); the dashboard's search_intel_history / get_intel_timeline
+# read them. 180-day retention, one SQLite file on the intel-archive-data volume.
+# INTEL_HISTORY_SECRET and INTEL_HISTORY_URL come from .env (install.sh).
+# Started by worldmonitor.service and ais-relay.service (Wants=), so a failure
+# here never stops the wall.
+[Unit]
+Description=World Monitor — intel-history archive
+
+[Container]
+ContainerName=intel-archive
+Image=quay.io/ryan_nix/worldmonitor:relay-latest
+AutoUpdate=registry
+Network=worldmonitor.network
+EnvironmentFile=%h/.config/worldmonitor/.env
+Environment=INTEL_HISTORY_DB=/data/intel-history.db
+# :U hands the volume to the image's non-root user (1001).
+Volume=intel-archive-data.volume:/data:U
+WorkingDir=/app
+Exec=node --disable-warning=ExperimentalWarning intel-archive/server.mjs
+HealthCmd=/usr/bin/node -e "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+HealthInterval=30s
+HealthStartPeriod=20s
+HealthRetries=3
+Notify=healthy
+
+[Service]
+Restart=always
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

@@ -107,6 +107,18 @@ RUN set -e; f=scripts/seed-gdelt-intel.mjs; \
 RUN node containers/usni-fleet-parser/patch.mjs \
  && node --test containers/usni-fleet-parser/dec7.test.mjs
 
+# --- Self-hosted intel-history archive (containers/intel-archive/) -----------
+# Upstream's seeders already build "noteworthy" history records (conflict,
+# unrest, cyber, quakes, ...) and send them to upstream's hosted backend,
+# which a self-hosted deployment lacks, so they were dropped. The archive
+# service stands in for it, and this image carries it (run as its own
+# Deployment: node intel-archive/server.mjs). The patch makes the writer read
+# INTEL_HISTORY_URL / INTEL_HISTORY_SECRET first, without touching
+# CONVEX_SITE_URL (which would switch on many other hosted-backend features).
+# The test drives the archive with upstream's real writer.
+RUN node containers/patch-intel-history-env.mjs writer \
+ && node --no-warnings --test containers/intel-archive/archive.test.mjs
+
 # ── Runtime ──────────────────────────────────────────────────────────────────
 FROM ${NODE_IMAGE} AS final
 
@@ -137,6 +149,8 @@ COPY --from=builder /build/node_modules ./node_modules
 # ais-watchdog), so shared/ must sit BESIDE scripts/ under /app.
 COPY --from=builder /build/scripts ./scripts
 COPY --from=builder /build/shared ./shared
+COPY --from=builder /build/containers/intel-archive/server.mjs \
+     /build/containers/intel-archive/store.mjs ./intel-archive/
 COPY package.json ./
 
 # Arbitrary-UID: group-0 ownership + group-writable on the app dir.

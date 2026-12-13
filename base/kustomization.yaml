@@ -6,6 +6,7 @@ resources:
   - redis.yaml
   - redis-rest.yaml
   - ais-relay.yaml
+  - intel-archive.yaml
   - worldmonitor.yaml
   - seeder-cronjob.yaml
   - digest-warmer-cronjob.yaml

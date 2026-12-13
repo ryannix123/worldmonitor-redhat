@@ -1,0 +1,126 @@
+# Self-hosted intel-history archive (containers/intel-archive/).
+#
+# Upstream's seeders and relay build "noteworthy" history records (conflict,
+# unrest, cyber, earthquakes, natural events, aviation, ...) and send them to
+# an archive in upstream's hosted backend, which a self-hosted deployment does
+# not have. This keeps them here instead, for 180 days, on a small SQLite file,
+# and answers the search and timeline reads behind Ask's search_intel_history
+# and get_intel_timeline. It runs from the relay image (node intel-archive/server.mjs).
+#
+# Writers (ais-relay, seeders) and the reader (worldmonitor) find it through
+# INTEL_HISTORY_URL (worldmonitor-config) and authenticate with
+# INTEL_HISTORY_SECRET (worldmonitor-relay; deploy.sh generates it).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: intel-archive-data
+  labels:
+    app.kubernetes.io/name: intel-archive
+    app.kubernetes.io/part-of: worldmonitor
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: intel-archive
+  labels:
+    app.kubernetes.io/name: intel-archive
+    app.kubernetes.io/component: archive
+    app.kubernetes.io/part-of: worldmonitor
+    app.openshift.io/runtime: nodejs
+  annotations:
+    app.openshift.io/vcs-uri: https://github.com/ryannix123/worldmonitor-redhat
+    # Same in-cluster image as ais-relay; see the note in worldmonitor.yaml.
+    image.openshift.io/triggers: >-
+      [{"from":{"kind":"ImageStreamTag","name":"worldmonitor-ais-relay:latest"},
+        "fieldPath":"spec.template.spec.containers[?(@.name==\"archive\")].image",
+        "pause":"false"}]
+spec:
+  # Keep 3 old ReplicaSets, not the default 10: the Developer Sandbox allows
+  # 30 ReplicaSets per project in total.
+  revisionHistoryLimit: 3
+  replicas: 1
+  # One writer on a ReadWriteOnce volume: stop the old pod before the new one.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: intel-archive
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: intel-archive
+        app.kubernetes.io/component: archive
+        app.kubernetes.io/part-of: worldmonitor
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: archive
+          image: image-registry.openshift-image-registry.svc:5000/openshift/worldmonitor-ais-relay:latest
+          imagePullPolicy: Always
+          workingDir: /app
+          command: ["node", "--disable-warning=ExperimentalWarning", "intel-archive/server.mjs"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: INTEL_HISTORY_DB
+              value: /data/intel-history.db
+            - name: INTEL_HISTORY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: worldmonitor-relay
+                  key: INTEL_HISTORY_SECRET
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
+            limits:
+              # Vectors are held in memory for search: ~2 KB per record, so
+              # 384Mi covers well over 100k records (180 days of history).
+              memory: 384Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: intel-archive-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: intel-archive
+  labels:
+    app.kubernetes.io/name: intel-archive
+    app.kubernetes.io/part-of: worldmonitor
+spec:
+  selector:
+    app.kubernetes.io/name: intel-archive
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

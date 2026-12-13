@@ -128,6 +128,7 @@ setup_env() {
     echo "WORLDMONITOR_VALID_KEYS=wm_$(openssl rand -hex 24)"
     echo "RELAY_SHARED_SECRET=$(openssl rand -hex 32)"
     echo "WORLDMONITOR_SEED_REFRESH_KEY=$(openssl rand -hex 32)"
+    echo "INTEL_HISTORY_SECRET=$(openssl rand -hex 32)"
   } >> "$ENV_FILE"
   ok "Generated the internal cache + session secrets (you don't need to know them)."
   echo
@@ -165,6 +166,8 @@ envget() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | head -1 | cut -d= -f2-; }
 topup_env() {
   [[ -f "$ENV_FILE" ]] || return 0
   ensure_generated WORLDMONITOR_SEED_REFRESH_KEY "$(openssl rand -hex 32)"
+  # The self-hosted intel-history archive's shared secret.
+  ensure_generated INTEL_HISTORY_SECRET "$(openssl rand -hex 32)"
   # OpenClaw (the Ask panel): its gateway token, and its own World Monitor key,
   # which joins WORLDMONITOR_VALID_KEYS so it can be revoked on its own.
   ensure_generated OPENCLAW_GATEWAY_TOKEN "$(openssl rand -hex 32)"

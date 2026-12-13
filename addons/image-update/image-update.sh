@@ -32,7 +32,7 @@
 # dashboard does, to reconnect cleanly.
 set -u
 
-DEPLOYMENTS="${DEPLOYMENTS:-redis-rest ais-relay worldmonitor openclaw}"
+DEPLOYMENTS="${DEPLOYMENTS:-redis-rest ais-relay intel-archive worldmonitor openclaw}"
 WATCH_PREFIX="${WATCH_PREFIX:-quay.io/}"
 ROLLOUT_TIMEOUT="${ROLLOUT_TIMEOUT:-600s}"
 KEY="wm-image-digest"          # Deployment annotation: wm-image-digest/<container>

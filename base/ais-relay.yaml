@@ -70,6 +70,14 @@ spec:
                 secretKeyRef:
                   name: worldmonitor-relay
                   key: RELAY_SHARED_SECRET
+            # Self-hosted intel-history archive (base/intel-archive.yaml). Optional
+            # so a Secret from before the archive still starts the pod.
+            - name: INTEL_HISTORY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: worldmonitor-relay
+                  key: INTEL_HISTORY_SECRET
+                  optional: true
             # The CII warm-ping authenticates the relay to the app API with
             # WORLDMONITOR_RELAY_KEY. It must hold the SAME value on the relay
             # and the app, or the ping 401s and Country Instability never seeds.

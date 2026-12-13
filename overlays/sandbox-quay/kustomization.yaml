@@ -42,6 +42,10 @@ patches:
     target:
       kind: Deployment
       name: ais-relay
+  - path: remove-triggers.yaml
+    target:
+      kind: Deployment
+      name: intel-archive
 
   # Sandbox manages its own NetworkPolicies; ours would be redundant or worse.
   - target:

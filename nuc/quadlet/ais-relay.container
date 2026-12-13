@@ -6,6 +6,9 @@
 Description=World Monitor — AIS relay
 Requires=redis-rest.service
 After=redis-rest.service
+# Soft: the relay sends UCDP history records to the archive when it is up.
+Wants=intel-archive.service
+After=intel-archive.service
 
 [Container]
 ContainerName=ais-relay

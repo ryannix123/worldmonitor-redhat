@@ -123,6 +123,15 @@ RUN node containers/patch-map-views.mjs
 # Steps aside if upstream ships its own.
 RUN node containers/patch-mcp-cyber-incidents.mjs
 
+# --- Ask: the self-hosted intel-history archive -------------------------------
+# search_intel_history / get_intel_timeline read upstream's hosted archive.
+# Point their reader at ours (containers/intel-archive/, a Deployment from the
+# relay image) via INTEL_HISTORY_URL / INTEL_HISTORY_SECRET, leaving
+# CONVEX_SITE_URL alone. The test drives the archive with upstream's real
+# reader (tsx is in the builder's devDependencies).
+RUN node containers/patch-intel-history-env.mjs reader \
+ && NODE_NO_WARNINGS=1 npx tsx --test containers/intel-archive/reader.test.mts
+
 # (A third patch, reversing the Country Instability rings for the globe, lived
 # here from 2026-11-06 until upstream shipped the same fix in #10568 on
 # 2026-11-12; its guard failed the nightly as designed and it was removed.)

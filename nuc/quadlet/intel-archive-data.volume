@@ -1,0 +1,4 @@
+# The intel-history archive's SQLite file (180 days of history records).
+# Survives image updates and reboots. Removing it empties the archive.
+[Volume]
+VolumeName=intel-archive-data
