@@ -81,6 +81,8 @@ RUN npm run inventory:facts
 # aborts and the footer reports "stale — older accepted content". The sidecar
 # has no such ceiling, so make the two constants env-tunable. Unset, behaviour
 # is identical to upstream. Guarded: fails the build if upstream moves them.
+# The final check counts only our two variables: upstream reads other
+# DIGEST_* env vars in this file (DIGEST_FEED_PREFETCH since 2026-12-12).
 # Runtime knobs (set on the app container):
 #   DIGEST_RESPONSE_LIMIT_MS=75000   -> ~60s of feed fetching
 #   DIGEST_ADOPTION_BUDGET_MS=30000  -> ~27s of story adoption
@@ -91,7 +93,8 @@ RUN set -e; F=server/worldmonitor/news/v1/list-feed-digest.ts; \
       || { echo "digest budget constant DIGEST_RESPONSE_TIMEOUT_MS moved upstream - update this patch"; exit 1; }; \
     sed -i 's/^const VERCEL_INITIAL_RESPONSE_LIMIT_MS = 25_000;/const VERCEL_INITIAL_RESPONSE_LIMIT_MS = Number(process.env.DIGEST_RESPONSE_LIMIT_MS) || 25_000;/' "$F"; \
     sed -i 's/^const DIGEST_RESPONSE_TIMEOUT_MS = 14_000;/const DIGEST_RESPONSE_TIMEOUT_MS = Number(process.env.DIGEST_ADOPTION_BUDGET_MS) || 14_000;/' "$F"; \
-    grep -c 'process.env.DIGEST_' "$F" | grep -qx 2
+    grep -cE 'process\.env\.DIGEST_(RESPONSE_LIMIT_MS|ADOPTION_BUDGET_MS)\)' "$F" | grep -qx 2 \
+      || { echo "digest budget patch did not apply exactly once per constant"; exit 1; }
 
 # --- 3D globe: rewind CDN boundary overrides ---------------------------------
 # country-geometry.ts swaps in higher-res boundaries fetched at runtime from
