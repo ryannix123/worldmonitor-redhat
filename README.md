@@ -418,6 +418,17 @@ the identical fix in #10568, and was deleted the same day.
 | No Ask tool for Cyber Incidents | `containers/patch-mcp-cyber-incidents.mjs` | Upstream's Cyber Incidents layer (#12351) shipped without an MCP tool (deferred until its seeder has run in production), so Ask couldn't answer questions about reported cyberattacks. Adds `get_cyber_incidents`, a read of the same `cyber:incidents:v1` snapshot the map draws, with its own freshness check. Steps aside automatically if upstream ships its own |
 | Wrong carriers, escorts and status in USNI fleet data | `containers/usni-fleet-parser/` | Upstream's parser counted every ship named in a strike group's section (photo captions, the next group's introduction, USNI's list of independently deployed ships) as a member, let a later carrier mention replace the group's carrier, and read "homeported in X" as in-port. On Dec. 7, 2026 that put Theodore Roosevelt at the head of CSG 10 with Bush as an escort, gave CSG 9 seventeen escorts, and marked carriers at sea in-port. The relay build replaces `usniParseArticle()` and `usniDetectStatus()` (each guarded by a hash of upstream's version): members come from USNI's roster markup, status from the ship's own sentence. Amphibious ready groups, which USNI describes in prose and upstream skipped, are built from the sentences that name them, with the embarked Marine Expeditionary Unit in the group's name ("Boxer Amphibious Ready Group / 11th Marine Expeditionary Unit"). Each ship's description is its own sentence from the report rather than the start of its region's section (usually a photo caption about another ship), and ships written `USS<em> Name</em>` are no longer dropped (USS Oscar Austin, Dec. 7). A regression test mirroring that article's markup runs in the build. Drop each part when upstream fixes it |
 
+### When a build fails
+
+A failed build on `main` (the 02:00 nightly, a merge, or a manual run) opens a
+GitHub issue labelled `ci-failure`, assigned to the repo owner, with each
+failed job, its failed step and the log lines before the error. Further
+failures comment on that issue rather than opening new ones, and the next
+successful build closes it. A failed build publishes nothing, so deployments
+keep the last good images. Fork patches that report upstream moved something
+need `containers/` updated; registry or network errors usually clear with
+**Re-run failed jobs**. This is the `report` job in `build.yml`.
+
 ### Tag retention on Quay
 
 Every nightly leaves 12 tags behind (3 flavours × `<sha>`, `<sha>-amd64`,

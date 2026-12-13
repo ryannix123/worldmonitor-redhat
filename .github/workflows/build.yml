@@ -806,3 +806,90 @@ jobs:
             echo
             echo "Upstream commit: \`${{ needs.resolve.outputs.sha }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
+  # A failed build on main (nightly, merge or manual) opens a GitHub issue with
+  # the failing job, step and the log lines before the error, assigned to the
+  # repo owner so it lands in their notifications. Later failures comment on the
+  # open issue instead of opening another; the next successful build closes it.
+  # Log text is pasted as data inside a code block.
+  report:
+    needs: [resolve, build, build-relay, build-redis-rest, manifest]
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.run_id }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      EVENT: ${{ github.event_name }}
+      OWNER: ${{ github.repository_owner }}
+      UPSTREAM_SHA: ${{ needs.resolve.outputs.sha }}
+      FAILED: ${{ contains(needs.*.result, 'failure') }}
+      PUBLISHED: ${{ needs.manifest.result == 'success' }}
+      LABEL: ci-failure
+    steps:
+      - name: Open, update or close the build-failure issue
+        run: |
+          set -euo pipefail
+          open_issue="$(gh issue list --repo "$REPO" --label "$LABEL" --state open --json number --jq '.[0].number // empty')"
+          upstream="${UPSTREAM_SHA:+[\`${UPSTREAM_SHA:0:8}\`](https://github.com/${UPSTREAM_REPO}/commit/${UPSTREAM_SHA})}"
+
+          if [ "$FAILED" = "true" ]; then
+            body="$(mktemp)"
+            {
+              echo "The **${EVENT}** build failed: ${RUN_URL}"
+              echo
+              echo "Upstream commit: ${upstream:-unknown (resolve failed)}"
+              echo
+            } > "$body"
+            first=""
+            # Every failed job, its failed step, and the log lines before the first error.
+            gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion == "failure") | [.id, .name, ((.steps // []) | map(select(.conclusion == "failure")) | .[0].name // "?")] | @tsv' \
+            | while IFS=$'\t' read -r id job step; do
+                log="$(gh api "repos/${REPO}/actions/jobs/${id}/logs" 2>/dev/null \
+                  | sed -E 's/^[0-9]{4}-[0-9-]+T[0-9:.]+Z //; s/\x1b\[[0-9;]*m//g' \
+                  | grep -v 'raise ambient capability' || true)"
+                n="$(printf '%s\n' "$log" | grep -n -m1 '##\[error\]' | cut -d: -f1 || true)"
+                if [ -n "$n" ]; then
+                  start=$(( n > 20 ? n - 20 : 1 ))
+                  excerpt="$(printf '%s\n' "$log" | sed -n "${start},${n}p")"
+                else
+                  excerpt="$(printf '%s\n' "$log" | tail -20)"
+                fi
+                {
+                  echo "### ${job}: step \"${step}\""
+                  echo
+                  echo '```text'
+                  printf '%s\n' "$excerpt" | sed "s/\`\`\`/'''/g" | cut -c1-400
+                  echo '```'
+                  echo
+                } >> "$body"
+                printf '%s: %s\n' "$job" "$step" >> "${body}.first"
+              done
+            first="$(head -1 "${body}.first" 2>/dev/null || echo "build")"
+            {
+              echo "**Usually:** a fork patch reporting that upstream moved something means \`containers/\` needs updating for the new upstream code. A registry or network error (\`unauthorized\`, \`504\`, \`timeout\`) usually clears with **Re-run failed jobs**."
+              echo
+              echo "Nothing was published, so deployments keep the last good images."
+            } >> "$body"
+            head -c 60000 "$body" > "${body}.cut"
+
+            if [ -n "$open_issue" ]; then
+              gh issue comment "$open_issue" --repo "$REPO" --body-file "${body}.cut"
+              echo "Commented on #${open_issue}"
+            else
+              gh label create "$LABEL" --repo "$REPO" --color B60205 --description "Image build failed on main" 2>/dev/null || true
+              gh issue create --repo "$REPO" --label "$LABEL" --assignee "$OWNER" \
+                --title "Build failing ($(date -u +%F)): ${first}" --body-file "${body}.cut"
+            fi
+          elif [ "$PUBLISHED" = "true" ] && [ -n "$open_issue" ]; then
+            gh issue close "$open_issue" --repo "$REPO" \
+              --comment "The ${EVENT} build succeeded and published images: ${RUN_URL} (upstream ${upstream:-?}). Closing."
+            echo "Closed #${open_issue}"
+          else
+            echo "Nothing to report."
+          fi
