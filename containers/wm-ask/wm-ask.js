@@ -56,8 +56,9 @@
     '(for example "12 of 14 shown") and offer the rest.',
     // The history tools read this deployment's own archive
     // (containers/intel-archive/), which only fills from the day it started.
-    'For "when did X last happen" or "what happened before", use search_intel_history (or',
-    'get_intel_timeline for a country or domain). It holds only what this deployment has',
+    'For "when did X last happen" or "what happened before", use search_intel_history: mode',
+    '"search" (by meaning), "timeline" (newest first for a country or domain) or "similar"',
+    '(precedents). It holds only what this deployment has',
     'recorded since its archive started, up to 180 days: significant conflict, unrest,',
     'cyber, earthquake, natural-event, aviation and shipping records, not all news. Give the',
     'date of the oldest record you saw; if nothing matches, say the archive does not reach',

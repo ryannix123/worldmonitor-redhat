@@ -4,8 +4,8 @@
 # unrest, cyber, earthquakes, natural events, aviation, ...) and send them to
 # an archive in upstream's hosted backend, which a self-hosted deployment does
 # not have. This keeps them here instead, for 180 days, on a small SQLite file,
-# and answers the search and timeline reads behind Ask's search_intel_history
-# and get_intel_timeline. It runs from the relay image (node intel-archive/server.mjs).
+# and answers the reads behind Ask's search_intel_history (search, timeline and
+# similar modes). It runs from the relay image (node intel-archive/server.mjs).
 #
 # Writers (ais-relay, seeders) and the reader (worldmonitor) find it through
 # INTEL_HISTORY_URL (worldmonitor-config) and authenticate with

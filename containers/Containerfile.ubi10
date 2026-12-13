@@ -124,7 +124,7 @@ RUN node containers/patch-map-views.mjs
 RUN node containers/patch-mcp-cyber-incidents.mjs
 
 # --- Ask: the self-hosted intel-history archive -------------------------------
-# search_intel_history / get_intel_timeline read upstream's hosted archive.
+# search_intel_history read upstream's hosted archive.
 # Point their reader at ours (containers/intel-archive/, a Deployment from the
 # relay image) via INTEL_HISTORY_URL / INTEL_HISTORY_SECRET, leaving
 # CONVEX_SITE_URL alone. The test drives the archive with upstream's real

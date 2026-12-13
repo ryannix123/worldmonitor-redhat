@@ -1,6 +1,6 @@
 # World Monitor — self-hosted intel-history archive (containers/intel-archive/).
 # The relay and seeders send history records here (conflict, unrest, cyber,
-# earthquakes, ...); the dashboard's search_intel_history / get_intel_timeline
+# earthquakes, ...); the dashboard's search_intel_history
 # read them. 180-day retention, one SQLite file on the intel-archive-data volume.
 # INTEL_HISTORY_SECRET and INTEL_HISTORY_URL come from .env (install.sh).
 # Started by worldmonitor.service and ais-relay.service (Wants=), so a failure
