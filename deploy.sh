@@ -556,6 +556,21 @@ fi
 info "Applying manifests"
 oc apply -k "$OVERLAY"
 
+# The dashboard accepts only the keys in WORLDMONITOR_VALID_KEYS: the relay
+# key and OpenClaw's MCP key. On 2026-12-13 the live Secret ended up holding
+# only the relay key while relay.env listed both, so every Ask tool call got
+# HTTP 401 ("bundle-mcp server 'worldmonitor' is not connected"). Check what
+# actually landed and repair it from relay.env, which this script just wrote.
+_live_valid="$(oc get secret worldmonitor-relay -n "$NS" -o jsonpath='{.data.WORLDMONITOR_VALID_KEYS}' 2>/dev/null | base64 -d 2>/dev/null || true)"
+_want_valid="$(grep -E '^WORLDMONITOR_VALID_KEYS=' "${SECRETS}/relay.env" | head -1 | cut -d= -f2-)"
+if [[ -n "$_want_valid" && "$_live_valid" != "$_want_valid" ]]; then
+  echo "WARN: the live WORLDMONITOR_VALID_KEYS differs from ${SECRETS}/relay.env; repairing it (Ask's MCP calls would get 401)" >&2
+  oc patch secret worldmonitor-relay -n "$NS" --type merge \
+    -p "$(python3 -c 'import json,sys; print(json.dumps({"stringData": {"WORLDMONITOR_VALID_KEYS": sys.argv[1]}}))' "$_want_valid")" >/dev/null
+  _restart_app_for_keys=true
+fi
+unset _live_valid _want_valid
+
 # --- Build -------------------------------------------------------------------
 # The frontend build is the long pole: npm ci on the full graph, then
 # build-handlers, two corpus builders, tsc, and Vite. Expect 15-25 min on SNO.
@@ -593,6 +608,10 @@ else
 fi
 
 # --- Wait --------------------------------------------------------------------
+if [[ "${_restart_app_for_keys:-false}" == true ]]; then
+  info "Restarting the dashboard so it reads the repaired WORLDMONITOR_VALID_KEYS"
+  oc -n "$NS" rollout restart deploy/worldmonitor >/dev/null
+fi
 info "Waiting for rollouts"
 for d in redis redis-rest ollama ais-relay intel-archive worldmonitor; do
   oc -n "$NS" get "deploy/$d" >/dev/null 2>&1 || continue
