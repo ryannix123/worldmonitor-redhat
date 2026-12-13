@@ -208,7 +208,7 @@ services:
   # ---------------------------------------------------------------------------
   # Intel-history archive (containers/intel-archive/): keeps the history
   # records the relay and seeders build for 180 days, and answers Ask's
-  # search_intel_history / get_intel_timeline. Runs from the relay image.
+  # search_intel_history. Runs from the relay image.
   # ---------------------------------------------------------------------------
   intel-archive:
     image: quay.io/ryan_nix/worldmonitor:relay-latest

@@ -21,8 +21,8 @@ data:
   VITE_ENABLE_CYBER_LAYER: "false"
   VITE_ENABLE_AIS: "true"
   # Self-hosted intel-history archive (base/intel-archive.yaml). The relay and
-  # seeders send history records here; the app's search_intel_history and
-  # get_intel_timeline read from it. Only containers/patch-intel-history-env.mjs
+  # seeders send history records here; the app's search_intel_history reads
+  # from it. Only containers/patch-intel-history-env.mjs
   # reads this name; CONVEX_SITE_URL stays unset.
   INTEL_HISTORY_URL: "http://intel-archive:8080"
   # Self-hosted digest budget. Upstream hard-codes a 10s feed-fetch budget
