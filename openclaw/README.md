@@ -42,7 +42,7 @@ appears. Prerequisites are the playbook's own: `ansible-core`,
   reads it as an *optional* Secret key: without OpenClaw there's no token, `/ask/`
   answers 404 and no button is shown.
 - **Read-only tools.** OpenClaw's MCP allowlist is the same one the NUC kit
-  uses (`nuc/openclaw/mcp-servers.json`): 41 read-only World Monitor tools
+  uses (`nuc/openclaw/mcp-servers.json`): 43 read-only World Monitor tools
   chosen for this wall. OpenClaw's own tools are limited to its `minimal`
   profile (no shell, files, browser or gateway maintenance), which also keeps
   each question's prompt small.
@@ -50,7 +50,7 @@ appears. Prerequisites are the playbook's own: `ansible-core`,
 ## Which tools Ask has
 
 `nuc/openclaw/mcp-servers.json` (shared by OpenShift, the Mac and the NUC)
-lists 41 of World Monitor's ~100 read-only MCP tools. Fewer tools means
+lists 43 of World Monitor's ~100 read-only MCP tools. Fewer tools means
 smaller prompts and better tool choice from a small model (OpenClaw warns
 above 64), so the list covers what this wall shows and drops the rest
 (company and stock research, tariffs, flight search, Toronto police data,
@@ -59,7 +59,8 @@ wall and the panel's suggested questions:
 
 | Question or view | Tools that answer it |
 |---|---|
-| "What changed in the last 24 hours?" | `get_world_brief`, `get_alert_digest` |
+| "What changed in the last 24 hours?" | `get_world_brief`, `get_alert_digest`, `get_intel_timeline` |
+| "When did the US last strike Iran?" / "Has this happened before?" | `search_intel_history`, `get_intel_timeline` (this deployment's own archive, `containers/intel-archive/`: up to 180 days, from the day it started) |
 | "Where are the carrier strike groups?" | `get_country_brief_section` section `fleet` (weekly USNI report; the panel's brief points the model at it) |
 | "Where are the Marine Expeditionary Units?" | `get_country_brief_section` section `fleet`: each amphibious ready group is named with its embarked MEU (added by `containers/usni-fleet-parser/`) |
 | "Which countries have new embassy or evacuation warnings?" | `get_news_intelligence` (government security advisories), `get_country_risk` |
@@ -80,13 +81,14 @@ Also in the list for this audience: `get_test_site_seismicity`,
 `get_signal_convergence`, `get_defense_industrial_base`, `get_airspace`,
 `get_global_air_activity`, `get_natural_disasters`, `get_climate_data`,
 `get_imd_cyclone_marine`, `get_radiation_data`, `get_forecast_predictions`,
-`get_focal_points`.
+`get_focal_points`, `search_intel_history`.
 
-Left out because they can't work here: `search_intel_history` and
-`get_intel_timeline` read upstream's hosted event archive (Convex, a paid
-feature on worldmonitor.app), not this deployment's Redis, so they always
-answer "upstream unavailable". Ask says this deployment keeps only recent
-data instead.
+`search_intel_history` and `get_intel_timeline` read upstream's hosted event
+archive on worldmonitor.app. Here they read our own instead
+(`containers/intel-archive/`, the `intel-archive` Deployment): the relay and
+seeders already build the records, embedded with OpenRouter, and the archive
+keeps them for 180 days. It starts empty, so early answers reach back only to
+the day it was deployed.
 
 It authenticates with its own key, `WORLDMONITOR_MCP_KEY`,
   which `deploy.sh` adds to the dashboard's `WORLDMONITOR_VALID_KEYS`.
