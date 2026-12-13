@@ -9,10 +9,8 @@
     "toolInclude": [
       "get_world_brief",
       "get_alert_digest",
-      "get_intel_timeline",
       "get_news_intelligence",
       "get_news_clusters",
-      "search_intel_history",
       "get_focal_points",
       "verify_claim",
       "get_sources",
