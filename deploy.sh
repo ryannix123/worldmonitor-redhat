@@ -342,6 +342,32 @@ fi
 # --- Secrets -----------------------------------------------------------------
 mkdir -p "$SECRETS"
 
+# Generated secrets live in local files (redis.env, relay.env) that are not in
+# git. Deploying from another machine or a fresh clone used to find them
+# missing and generate NEW values, which kustomize then applied over the live
+# Secrets: Redis kept running with the old password (WRONGPASS for every new
+# pod, 2026-12-11) and every key in relay.env rotated. Restore a missing file
+# from the cluster first, the way apikeys.env already is; generate only for a
+# first install.
+restore_env_from_secret() {   # restore_env_from_secret FILE SECRET
+  local file="$1" secret="$2"
+  [[ -s "$file" ]] && ! grep -q REPLACE_ME "$file" && return 0
+  oc get secret "$secret" -n "$NS" >/dev/null 2>&1 || return 0
+  info "$(basename "$file") missing locally — restoring from the cluster Secret $secret"
+  oc get secret "$secret" -n "$NS" -o json \
+    | python3 -c "
+import base64, json, sys
+data = json.load(sys.stdin).get('data', {}) or {}
+for k in sorted(data):
+    try: v = base64.b64decode(data[k]).decode()
+    except Exception: v = ''
+    print(f'{k}={v}')
+" > "$file.tmp" && mv "$file.tmp" "$file"
+  chmod 600 "$file"
+}
+restore_env_from_secret "${SECRETS}/redis.env" worldmonitor-redis
+restore_env_from_secret "${SECRETS}/relay.env" worldmonitor-relay
+
 if [[ -f "${SECRETS}/redis.env" ]] && ! grep -q REPLACE_ME "${SECRETS}/redis.env"; then
   info "Redis secrets already generated"
 else
