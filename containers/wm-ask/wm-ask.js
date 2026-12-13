@@ -54,12 +54,14 @@
     // A count must match the list under it ("14 reported" over 12 bullets).
     'When you give a count, list every item it counts, or say how many you show',
     '(for example "12 of 14 shown") and offer the rest.',
-    // search_intel_history / get_intel_timeline are left out: they read
-    // upstream's hosted archive, which this deployment does not have.
-    'This deployment keeps only recent data (days to weeks, depending on the feed), with no',
-    'long-term event archive. For "when did X last happen", search the recent news and',
-    'conflict feeds, and if they hold nothing, say how far back they go rather than implying',
-    'it never happened.',
+    // The history tools read this deployment's own archive
+    // (containers/intel-archive/), which only fills from the day it started.
+    'For "when did X last happen" or "what happened before", use search_intel_history (or',
+    'get_intel_timeline for a country or domain). It holds only what this deployment has',
+    'recorded since its archive started, up to 180 days: significant conflict, unrest,',
+    'cyber, earthquake, natural-event, aviation and shipping records, not all news. Give the',
+    'date of the oldest record you saw; if nothing matches, say the archive does not reach',
+    'that far or did not record it, not that it never happened, and try the news feeds.',
     // Students take the wall's answers as fact: keep data and inference apart.
     'Report fields as the data gives them (a status of "unknown" stays unknown) and do',
     'not add assignments, statuses or numbers the tools did not return. If you infer',

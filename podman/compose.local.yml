@@ -95,6 +95,9 @@ services:
       # isRelayWarmPingRequest). Since upstream #3541 there is no Origin-trust
       # fallback, so the same value must be set on the app AND the relay.
       WORLDMONITOR_RELAY_KEY: "${RELAY_SHARED_SECRET}"
+      # Self-hosted intel-history archive (the intel-archive service below).
+      INTEL_HISTORY_URL: "http://intel-archive:8080"
+      INTEL_HISTORY_SECRET: "${INTEL_HISTORY_SECRET:-}"
       # --- Digest budget (self-hosted) --------------------------------------
       # Upstream hard-codes a 10s feed-fetch budget derived from Vercel's 25s
       # edge ceiling; a single sidecar can't fetch 245 feeds in 10s, so every
@@ -170,6 +173,11 @@ services:
       UPSTASH_REDIS_REST_URL: "http://redis-rest:8080"
       UPSTASH_REDIS_REST_TOKEN: "${REDIS_TOKEN}"
       UPSTASH_ALLOW_INSECURE_HTTP: "true"
+      # The relay also embeds UCDP history records, so it needs the key.
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      # Self-hosted intel-history archive (the intel-archive service below).
+      INTEL_HISTORY_URL: "http://intel-archive:8080"
+      INTEL_HISTORY_SECRET: "${INTEL_HISTORY_SECRET:-}"
       # Data source keys — all optional, panels degrade gracefully without them.
       UCDP_ACCESS_TOKEN: "${UCDP_ACCESS_TOKEN:-}"
       AISSTREAM_API_KEY: "${AISSTREAM_API_KEY:-}"
@@ -195,6 +203,25 @@ services:
       --maxmemory-policy allkeys-lru
     volumes:
       - redis-data:/data
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Intel-history archive (containers/intel-archive/): keeps the history
+  # records the relay and seeders build for 180 days, and answers Ask's
+  # search_intel_history / get_intel_timeline. Runs from the relay image.
+  # ---------------------------------------------------------------------------
+  intel-archive:
+    image: quay.io/ryan_nix/worldmonitor:relay-latest
+    platform: linux/arm64
+    pull_policy: missing
+    working_dir: /app
+    command: ["node", "--disable-warning=ExperimentalWarning", "intel-archive/server.mjs"]
+    environment:
+      INTEL_HISTORY_SECRET: "${INTEL_HISTORY_SECRET:-}"
+      INTEL_HISTORY_DB: /data/intel-history.db
+    volumes:
+      # :U hands the volume to the image's non-root user (1001).
+      - intel-archive-data:/data:U
     restart: unless-stopped
 
   redis-rest:
@@ -256,6 +283,9 @@ services:
       RELAY_URL: "http://ais-relay:3004"
       WORLDMONITOR_RELAY_KEY: "${RELAY_SHARED_SECRET}"
       RELAY_SHARED_SECRET: "${RELAY_SHARED_SECRET}"
+      # Self-hosted intel-history archive (the intel-archive service below).
+      INTEL_HISTORY_URL: "http://intel-archive:8080"
+      INTEL_HISTORY_SECRET: "${INTEL_HISTORY_SECRET:-}"
       # --- Per-seeder cap (seconds), matching the manifest ------------------
       SEED_TIMEOUT: "90"
       # --- LLM routing for forecast/synthesis seeders (mirror the app) ------
@@ -366,5 +396,6 @@ services:
 
 volumes:
   redis-data:
+  intel-archive-data:
   openclaw-config:
   openclaw-workspace:

@@ -150,6 +150,9 @@ getvar() { grep -E "^$1=" "$ENV_FILE" | head -1 | cut -d= -f2-; }
 [ -n "$(getvar WORLDMONITOR_VALID_KEYS)" ] || setvar WORLDMONITOR_VALID_KEYS "wm_$(openssl rand -hex 24)"
 [ -n "$(getvar RELAY_SHARED_SECRET)" ]     || setvar RELAY_SHARED_SECRET "$(openssl rand -hex 32)"
 [ -n "$(getvar WORLDMONITOR_SEED_REFRESH_KEY)" ] || setvar WORLDMONITOR_SEED_REFRESH_KEY "$(openssl rand -hex 32)"
+[ -n "$(getvar INTEL_HISTORY_SECRET)" ]    || setvar INTEL_HISTORY_SECRET "$(openssl rand -hex 32)"
+# The self-hosted intel-history archive (quadlet/intel-archive.container).
+setvar INTEL_HISTORY_URL        "http://intel-archive:8080"
 # Derived values (Quadlet cannot expand ${VAR} in Environment= lines).
 setvar SRH_TOKEN                "$(getvar REDIS_TOKEN)"
 setvar SRH_CONNECTION_STRING    "redis://:$(getvar REDIS_PASSWORD)@redis:6379"
@@ -294,7 +297,7 @@ cat <<REPORT
   Panels fill in over 2–3 minutes; market/economic panels after the first
   seed pass (~15–20 min). Status any time:
 
-    sudo -u $WM_USER XDG_RUNTIME_DIR=/run/user/$WM_UID systemctl --user status worldmonitor ais-relay redis-rest redis seeders
+    sudo -u $WM_USER XDG_RUNTIME_DIR=/run/user/$WM_UID systemctl --user status worldmonitor ais-relay intel-archive redis-rest redis seeders
     cd / && sudo -u $WM_USER XDG_RUNTIME_DIR=/run/user/$WM_UID podman auto-update --dry-run   # what tonight would pull
 
   Keys live in: $ENV_FILE  (edit, then: systemctl --user restart worldmonitor seeders)

@@ -27,6 +27,31 @@ spec:
                 # that keep these policies (sno) every seeder failed to connect.
                 values: ["worldmonitor", "ais-relay", "redis-rest", "worldmonitor-seeders"]
 ---
+# The intel-history archive takes writes from the relay and seeders and reads
+# from the app, all with INTEL_HISTORY_SECRET; nothing else needs it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-archive-from-app
+  labels:
+    app.kubernetes.io/part-of: worldmonitor
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: intel-archive
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: ["worldmonitor", "ais-relay", "worldmonitor-seeders"]
+      ports:
+        - protocol: TCP
+          port: 8080
+---
 # The Route needs to reach the frontend; allow ingress from the router namespace.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

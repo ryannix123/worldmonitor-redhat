@@ -144,6 +144,14 @@ spec:
                 secretKeyRef:
                   name: worldmonitor-relay
                   key: WM_SESSION_SECRET
+            # Self-hosted intel-history archive (base/intel-archive.yaml). Optional
+            # so a Secret from before the archive still starts the pod.
+            - name: INTEL_HISTORY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: worldmonitor-relay
+                  key: INTEL_HISTORY_SECRET
+                  optional: true
             - name: LOCAL_API_PORT
               value: "46123"
             - name: LOCAL_API_MODE

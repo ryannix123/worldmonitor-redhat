@@ -8,6 +8,8 @@
 Description=World Monitor — dashboard
 Requires=redis-rest.service ais-relay.service
 After=redis-rest.service ais-relay.service
+# Soft: Ask's history tools read the archive, but the wall runs without it.
+Wants=intel-archive.service
 
 [Container]
 ContainerName=worldmonitor

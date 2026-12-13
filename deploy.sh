@@ -421,6 +421,7 @@ ensure_secret WORLDMONITOR_SEED_REFRESH_KEY "$(openssl rand -hex 32)" "resilienc
 # Key OpenClaw presents to World Monitor's MCP server (openclaw/deploy-openclaw.sh
 # reads it from the Secret). Its own key, so it can be revoked on its own.
 ensure_secret WORLDMONITOR_MCP_KEY "wm_$(openssl rand -hex 24)" "OpenClaw MCP key"
+ensure_secret INTEL_HISTORY_SECRET "$(openssl rand -hex 32)" "intel-history archive"
 # The app's enterprise-key allowlist: the relay key plus the MCP key. Rebuilt
 # on every run from the two values above, so it can never drift from them.
 _relay_key="$(grep -E '^WORLDMONITOR_RELAY_KEY=' "${SECRETS}/relay.env" | head -1 | cut -d= -f2-)"
@@ -577,7 +578,7 @@ fi
 
 # --- Wait --------------------------------------------------------------------
 info "Waiting for rollouts"
-for d in redis redis-rest ollama ais-relay worldmonitor; do
+for d in redis redis-rest ollama ais-relay intel-archive worldmonitor; do
   oc -n "$NS" get "deploy/$d" >/dev/null 2>&1 || continue
   # A deployment scaled to 0 (ais-relay in the sandbox overlay) never reports
   # a completed rollout, so treat it as done.
