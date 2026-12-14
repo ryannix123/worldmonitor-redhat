@@ -20,13 +20,22 @@ warm_digest() {
 }
 echo "[seeders] building the news digest before the first pass"
 warm_digest
+# Military feeds every 10 min, as upstream runs them: seed-military-flights
+# writes military:flights:v1 with a 10-minute TTL and seed-military-cii (the
+# CII's Mil. Activity input) reads it. Run hourly, the pair never lined up.
+military_seed() {
+  for s in seed-military-flights seed-military-cii; do
+    timeout -k 15 240 node "scripts/$s.mjs" > /tmp/$s.log 2>&1 || { echo "[military] $s failed:"; tail -3 /tmp/$s.log; }
+  done
+}
 (
   while true; do
     sleep 600
     warm_digest
+    military_seed
   done
 ) &
-echo "[seeders] digest warmer started (every 10 min)"
+echo "[seeders] digest warmer and military feeds started (every 10 min)"
 
 # --- priority pass, once at start-up -------------------------------------------
 # run-seeders.sh goes alphabetically through ~150 seeders, so on a fresh start

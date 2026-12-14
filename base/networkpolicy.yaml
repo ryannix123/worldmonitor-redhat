@@ -25,7 +25,7 @@ spec:
                 # worldmonitor-seeders: the seeder CronJob writes every panel's
                 # data through redis-rest. Missing until Dec 2026, so on overlays
                 # that keep these policies (sno) every seeder failed to connect.
-                values: ["worldmonitor", "ais-relay", "redis-rest", "worldmonitor-seeders"]
+                values: ["worldmonitor", "ais-relay", "redis-rest", "worldmonitor-seeders", "worldmonitor-military-seeders"]
 ---
 # The intel-history archive takes writes from the relay and seeders and reads
 # from the app, all with INTEL_HISTORY_SECRET; nothing else needs it.
