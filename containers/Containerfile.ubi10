@@ -130,6 +130,15 @@ RUN node containers/patch-mcp-cyber-incidents.mjs
 # CONVEX_SITE_URL alone, and let the API server's SSRF guard trust that one
 # configured origin (as upstream does for its Redis proxy and relay). The test drives the archive with upstream's real
 # reader (tsx is in the builder's devDependencies).
+# --- Country Instability Index: ACLED optional --------------------------------
+# A configured ACLED account that ACLED refuses (403) made the whole CII build
+# reject, so the panel served baseline-only scores (every conflict country at
+# 60, all components 0). Treat an ACLED error as "no ACLED data", which is what
+# upstream already does when ACLED is not configured. The test drives the real
+# getRiskScores with ACLED answering 403.
+RUN node containers/cii-acled/patch.mjs \
+ && NODE_NO_WARNINGS=1 npx tsx --test containers/cii-acled/acled-403.test.mts
+
 RUN node containers/patch-intel-history-env.mjs reader sidecar \
  && NODE_NO_WARNINGS=1 npx tsx --test containers/intel-archive/reader.test.mts \
  && node --test containers/intel-archive/sidecar.test.mjs

@@ -194,6 +194,8 @@ jobs:
              "$RUNNER_TEMP/upstream/containers/"
           # The intel-history archive (its reader test runs in this build).
           cp -r "$REPO/containers/intel-archive" "$RUNNER_TEMP/upstream/containers/"
+          # CII: ACLED optional (patch + test).
+          cp -r "$REPO/containers/cii-acled" "$RUNNER_TEMP/upstream/containers/"
           # The "Ask" overlay (run by the Containerfile after vite build).
           cp -r "$REPO/containers/wm-ask" "$RUNNER_TEMP/upstream/containers/"
           # A COPY source that exists in the tree but is excluded by upstream's
