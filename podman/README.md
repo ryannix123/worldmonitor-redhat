@@ -248,7 +248,19 @@ set or a lock is held; `FAIL (Failed gracefully)` means an upstream is
 unreachable from a home IP. Neither stops the pass. Only a `Done:` line with
 zero `ok` would be a real problem.
 
-**Nothing at localhost:3000.** Check all five containers are up with
+**`intel-archive` keeps stopping, log says `unable to open database file`.**
+Its data volume is owned by root, so the archive (which runs as user 1001)
+can't create its database. Images from 2026-12-14 on ship `/data` with the
+right owner, but a volume created before then keeps the old one. Hand it to
+user 1001 once, without running anything as root, then restart:
+
+```bash
+V="$(podman volume ls --format '{{.Name}}' | grep intel-archive)"
+podman run --rm --user 1001 -v "$V":/data:U quay.io/ryan_nix/worldmonitor:relay-latest true
+podman restart "$(podman ps -a --format '{{.Names}}' | grep intel-archive)"
+```
+
+**Nothing at localhost:3000.** Check all the containers are up with
 `podman ps`. If not, run `./deploy.sh` again and watch for red error text.
 
 **Curious what it's doing?**

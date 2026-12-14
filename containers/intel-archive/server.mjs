@@ -156,7 +156,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const dbPath = process.env.INTEL_HISTORY_DB || '/data/intel-history.db';
   const retentionDays = Number(process.env.INTEL_HISTORY_RETENTION_DAYS) || RETENTION_DAYS;
-  const store = openStore(dbPath);
+  let store;
+  try {
+    store = openStore(dbPath);
+  } catch (err) {
+    console.error(`[intel-archive] cannot open ${dbPath}: ${err?.message || err}`);
+    console.error(`[intel-archive] the directory must be writable by uid ${process.getuid?.()} (gid ${process.getgid?.()}); check the volume's ownership`);
+    process.exit(1);
+  }
   const pruneNow = () => {
     try {
       const { deleted } = store.prune({ retentionDays });

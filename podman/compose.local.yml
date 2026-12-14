@@ -220,8 +220,11 @@ services:
       INTEL_HISTORY_SECRET: "${INTEL_HISTORY_SECRET:-}"
       INTEL_HISTORY_DB: /data/intel-history.db
     volumes:
-      # :U hands the volume to the image's non-root user (1001).
-      - intel-archive-data:/data:U
+      # The image ships /data owned by its non-root user (1001), and a new
+      # named volume copies that ownership. (:U is not used: `podman compose`
+      # on macOS ignored it and left the volume root-owned.) An existing
+      # root-owned volume needs a one-time fix, see podman/README.md.
+      - intel-archive-data:/data
     restart: unless-stopped
 
   redis-rest:
