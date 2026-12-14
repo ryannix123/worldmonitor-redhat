@@ -11,8 +11,18 @@
 //
 //   scripts/_seed-history.mjs              (seeders, relay)   writer
 //   server/_shared/intel-history-client.ts (dashboard API)    reader
+//   src-tauri/sidecar/local-api-server.mjs (dashboard API)    sidecar
 //
-// Usage: node containers/patch-intel-history-env.mjs writer|reader [...]
+// The sidecar part: the dashboard's API server wraps fetch in an SSRF guard
+// that refuses private and unresolvable hosts, so the reader's calls to
+// http://intel-archive:8080 failed with "SSRF blocked: Could not resolve
+// hostname". In Docker mode upstream trusts the exact configured origin of
+// its own internal services (UPSTASH_REDIS_REST_URL, WS_RELAY_URL,
+// LLM_API_URL, OLLAMA_API_URL); INTEL_HISTORY_URL joins that list the same
+// way: only the origin from the server's own environment, never one from a
+// request.
+//
+// Usage: node containers/patch-intel-history-env.mjs writer|reader|sidecar [...]
 // Each named part must apply exactly once, or the build fails.
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -22,6 +32,7 @@ const MARK = '/* fork: INTEL_HISTORY_URL (containers/patch-intel-history-env.mjs
 const PARTS = {
   writer: {
     file: 'scripts/_seed-history.mjs',
+    note: 'reads INTEL_HISTORY_URL / INTEL_HISTORY_SECRET first',
     edits: [
       [
         '  const siteUrl = resolveConvexSiteUrl(env);\n  const secret = env.RELAY_SHARED_SECRET ?? \'\';',
@@ -31,6 +42,7 @@ const PARTS = {
   },
   reader: {
     file: 'server/_shared/intel-history-client.ts',
+    note: 'reads INTEL_HISTORY_URL / INTEL_HISTORY_SECRET first',
     edits: [
       [
         "  const siteUrl = process.env.CONVEX_SITE_URL ?? '';",
@@ -39,6 +51,16 @@ const PARTS = {
       [
         "  const secret = process.env.CONVEX_SERVER_SHARED_SECRET ?? '';",
         "  const secret = process.env.INTEL_HISTORY_SECRET || process.env.CONVEX_SERVER_SHARED_SECRET || '';",
+      ],
+    ],
+  },
+  sidecar: {
+    file: 'src-tauri/sidecar/local-api-server.mjs',
+    note: "trusts the configured INTEL_HISTORY_URL origin in its SSRF guard (Docker mode)",
+    edits: [
+      [
+        "        for (const envKey of ['LLM_API_URL', 'OLLAMA_API_URL']) {\n          addConfiguredPrivateOrigin(envKey, 'LLM calls will be SSRF-blocked');\n        }\n",
+        "        for (const envKey of ['LLM_API_URL', 'OLLAMA_API_URL']) {\n          addConfiguredPrivateOrigin(envKey, 'LLM calls will be SSRF-blocked');\n        }\n\n        // " + MARK + "\n        // The self-hosted intel-history archive (containers/intel-archive/).\n        addConfiguredPrivateOrigin('INTEL_HISTORY_URL', 'intel-history reads will be SSRF-blocked');\n",
       ],
     ],
   },
@@ -51,7 +73,7 @@ if (wanted.length === 0 || wanted.some((p) => !PARTS[p])) {
 }
 
 for (const name of wanted) {
-  const { file, edits } = PARTS[name];
+  const { file, edits, note } = PARTS[name];
   let src = readFileSync(file, 'utf8');
   if (src.includes(MARK)) {
     console.error(`[patch-intel-history] ${file} is already patched`);
@@ -66,5 +88,5 @@ for (const name of wanted) {
     src = src.replace(anchor, replacement);
   }
   writeFileSync(file, src);
-  console.log(`[patch-intel-history] ${name}: ${file} reads INTEL_HISTORY_URL / INTEL_HISTORY_SECRET first`);
+  console.log(`[patch-intel-history] ${name}: ${file} ${note}`);
 }

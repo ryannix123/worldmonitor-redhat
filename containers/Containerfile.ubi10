@@ -127,10 +127,12 @@ RUN node containers/patch-mcp-cyber-incidents.mjs
 # search_intel_history read upstream's hosted archive.
 # Point their reader at ours (containers/intel-archive/, a Deployment from the
 # relay image) via INTEL_HISTORY_URL / INTEL_HISTORY_SECRET, leaving
-# CONVEX_SITE_URL alone. The test drives the archive with upstream's real
+# CONVEX_SITE_URL alone, and let the API server's SSRF guard trust that one
+# configured origin (as upstream does for its Redis proxy and relay). The test drives the archive with upstream's real
 # reader (tsx is in the builder's devDependencies).
-RUN node containers/patch-intel-history-env.mjs reader \
- && NODE_NO_WARNINGS=1 npx tsx --test containers/intel-archive/reader.test.mts
+RUN node containers/patch-intel-history-env.mjs reader sidecar \
+ && NODE_NO_WARNINGS=1 npx tsx --test containers/intel-archive/reader.test.mts \
+ && node --test containers/intel-archive/sidecar.test.mjs
 
 # (A third patch, reversing the Country Instability rings for the globe, lived
 # here from 2026-11-06 until upstream shipped the same fix in #10568 on
