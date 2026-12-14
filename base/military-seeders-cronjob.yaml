@@ -1,0 +1,107 @@
+# Military feeds at upstream's cadence.
+#
+# seed-military-flights writes military:flights:v1 with a 10-minute TTL (and its
+# derived surge / forecast keys with 15), and seed-military-cii reads it to
+# build intelligence:military-cii:v1, the CII's "Mil. Activity" component.
+# Upstream runs both about every 10 minutes. The hourly seeders job ran flights
+# in its priority pass and military-cii only in the alphabetical full pass,
+# 20+ minutes later, after the flights had expired, so military-cii logged "no
+# flights" and published nothing (health: militaryCii EMPTY for days, every
+# country's Mil. Activity 0). This job runs the pair, in order, every 10 min.
+# It also gives military-cii the relay (WS_RELAY_URL + RELAY_SHARED_SECRET)
+# for the vessel and AIS-disruption half of its signal.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: worldmonitor-military-seeders
+  labels:
+    app.kubernetes.io/name: worldmonitor-military-seeders
+    app.kubernetes.io/component: seeder
+    app.kubernetes.io/part-of: worldmonitor
+spec:
+  schedule: "*/10 * * * *"
+  concurrencyPolicy: Forbid
+  # Sandbox namespaces idle out; don't catch up on missed runs.
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 540
+      backoffLimit: 0
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: worldmonitor-military-seeders
+            app.kubernetes.io/part-of: worldmonitor
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: seeders
+              # Same relay image as the hourly seeders: it carries scripts/.
+              image: image-registry.openshift-image-registry.svc:5000/openshift/worldmonitor-ais-relay:latest
+              imagePullPolicy: Always
+              command:
+                - sh
+                - -c
+                - |
+                  cd /app || exit 1
+                  [ -f /app/srh-compat-shim.cjs ] && export NODE_OPTIONS="--require /app/srh-compat-shim.cjs"
+                  rc=0
+                  for s in seed-military-flights seed-military-cii; do
+                    echo "-> $s"
+                    timeout -k 15 240 node "scripts/$s.mjs" 2>&1 | tail -6 || rc=1
+                  done
+                  exit $rc
+              env:
+                - name: REDIS_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: worldmonitor-redis
+                      key: REDIS_TOKEN
+                - name: UPSTASH_REDIS_REST_URL
+                  value: "http://redis-rest"
+                - name: UPSTASH_REDIS_REST_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: worldmonitor-redis
+                      key: REDIS_TOKEN
+                - name: UPSTASH_ALLOW_INSECURE_HTTP
+                  value: "true"
+                - name: WM_API_BASE_URL
+                  value: "http://worldmonitor:8080"
+                - name: API_BASE_URL
+                  value: "http://worldmonitor:8080"
+                - name: WM_INTERNAL_API_BASE
+                  value: "http://worldmonitor:8080"
+                - name: RELAY_URL
+                  value: "http://ais-relay:3004"
+                # seed-military-cii reads WS_RELAY_URL (not RELAY_URL) for the
+                # relay's /ais/snapshot, authenticated with RELAY_SHARED_SECRET.
+                - name: WS_RELAY_URL
+                  value: "http://ais-relay:3004"
+                - name: RELAY_SHARED_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: worldmonitor-relay
+                      key: RELAY_SHARED_SECRET
+              envFrom:
+                - secretRef:
+                    name: worldmonitor-apikeys
+                    optional: true
+                - configMapRef:
+                    name: worldmonitor-config
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 256Mi
+                limits:
+                  cpu: "1"
+                  memory: 1Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                runAsNonRoot: true
+                capabilities:
+                  drop: ["ALL"]
+                seccompProfile:
+                  type: RuntimeDefault

@@ -22,6 +22,8 @@ Environment=WM_API_BASE_URL=http://worldmonitor:8080
 Environment=API_BASE_URL=http://worldmonitor:8080
 Environment=WM_INTERNAL_API_BASE=http://worldmonitor:8080
 Environment=RELAY_URL=http://ais-relay:3004
+# seed-military-cii reads WS_RELAY_URL; RELAY_SHARED_SECRET comes from .env.
+Environment=WS_RELAY_URL=http://ais-relay:3004
 Environment=SEED_TIMEOUT=90
 Environment=LLM_REASONING_PROVIDER=openrouter
 Environment=LLM_REASONING_MODEL=anthropic/claude-sonnet-4.5

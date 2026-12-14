@@ -144,6 +144,15 @@ spec:
                   value: "http://worldmonitor:8080"
                 - name: RELAY_URL
                   value: "http://ais-relay:3004"
+                # Some seeders (seed-military-cii) read WS_RELAY_URL and
+                # authenticate to the relay with RELAY_SHARED_SECRET.
+                - name: WS_RELAY_URL
+                  value: "http://ais-relay:3004"
+                - name: RELAY_SHARED_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: worldmonitor-relay
+                      key: RELAY_SHARED_SECRET
                 - name: WORLDMONITOR_RELAY_KEY
                   valueFrom:
                     secretKeyRef:
