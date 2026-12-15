@@ -8,7 +8,11 @@
 
 const CC = (process.env.CC || 'IR').toUpperCase();
 const name = new Intl.DisplayNames(['en'], { type: 'region' }).of(CC) || CC;
-const words = [name.toLowerCase(), ...(process.env.TERMS || '').toLowerCase().split(',').filter(Boolean)];
+// RHEL's nodejs24 without nodejs24-full-i18n echoes the code here, and so does
+// upstream's countryMentionTerms: headlines then match on demonyms only.
+const noIcu = name.toUpperCase() === CC;
+if (noIcu) console.log(`WARNING: Node in this container has no region names (${CC} -> ${name}); country matching is broken (see Containerfile [full-icu]).`);
+const words = [...(noIcu ? [] : [name.toLowerCase()]), ...(process.env.TERMS || '').toLowerCase().split(',').filter(Boolean)];
 
 async function redisGet(key) {
   const res = await fetch(`${process.env.UPSTASH_REDIS_REST_URL}/get/${encodeURIComponent(key)}`, {

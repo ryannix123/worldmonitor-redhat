@@ -139,6 +139,21 @@ LABEL org.opencontainers.image.title="World Monitor AIS Relay (UBI 10)" \
 USER 0
 WORKDIR /app
 
+# Node needs full ICU locale data. RHEL's nodejs24 ships English-only ICU and
+# puts the rest in nodejs24-full-i18n; without it Intl.DisplayNames echoes the
+# code ("IR" for Iran), so upstream's countryMentionTerms gets no country name
+# and matches headlines on demonyms alone ("Iranian", never "Iran"). The
+# country brief then found no Iran headlines and came back empty, and per-
+# country news counts (CII news activity) undercount. Install the data if it
+# is missing, then fail the build unless Node names Iran.
+RUN check='const n = new Intl.DisplayNames(["en"], { type: "region" }).of("IR"); if (n !== "Iran") { console.error("[full-icu] Intl region names missing: IR -> " + n); process.exit(1); }'; \
+    node -e "$check" 2>/dev/null || { \
+      if command -v microdnf >/dev/null; then microdnf install -y --nodocs --setopt=install_weak_deps=0 nodejs24-full-i18n && microdnf clean all; \
+      else dnf install -y --nodocs --setopt=install_weak_deps=0 nodejs24-full-i18n && dnf clean all; fi; \
+      node -e "$check"; \
+    } \
+ && echo "[full-icu] Intl region names OK (IR -> Iran)"
+
 # node_modules from the builder, plus the relay script and its lib deps.
 COPY --from=builder /build/node_modules ./node_modules
 # scripts/ and shared/ come from the BUILDER stage, not the build context, so
