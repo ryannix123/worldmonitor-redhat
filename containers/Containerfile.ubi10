@@ -146,6 +146,12 @@ RUN node containers/cii-acled/patch.mjs \
 RUN node containers/sidecar-content-length/patch.mjs \
  && node --test containers/sidecar-content-length/content-length.test.mjs
 
+# The main news digest key expires between warms (and after a failed or held
+# build); the country brief and chat analyst read only that key, so Ask's
+# country briefs came back empty. Fall back to the last-good digest (6 h rule).
+RUN node containers/digest-lastgood/patch.mjs \
+ && NODE_NO_WARNINGS=1 npx tsx --test containers/digest-lastgood/lastgood.test.mts
+
 RUN node containers/patch-intel-history-env.mjs reader sidecar \
  && NODE_NO_WARNINGS=1 npx tsx --test containers/intel-archive/reader.test.mts \
  && node --test containers/intel-archive/sidecar.test.mjs

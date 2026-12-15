@@ -196,6 +196,8 @@ jobs:
           cp -r "$REPO/containers/intel-archive" "$RUNNER_TEMP/upstream/containers/"
           # CII: ACLED optional (patch + test).
           cp -r "$REPO/containers/cii-acled" "$RUNNER_TEMP/upstream/containers/"
+          # News digest: readers fall back to last-good (patch + test).
+          cp -r "$REPO/containers/digest-lastgood" "$RUNNER_TEMP/upstream/containers/"
           # API server fetch: Content-Length on POST bodies (patch + test).
           cp -r "$REPO/containers/sidecar-content-length" "$RUNNER_TEMP/upstream/containers/"
           # The "Ask" overlay (run by the Containerfile after vite build).
