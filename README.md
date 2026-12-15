@@ -350,10 +350,16 @@ landed — a `redis: FAIL` there points at the cache proxy, not at UCDP.
 `ACLED_EMAIL` and `ACLED_PASSWORD` cover the same panel family from a different
 source, and either UCDP or ACLED satisfies CII's conflict-coverage health check
 on its own — so ACLED is a valid primary if you'd rather not run UCDP, not only
-a redundant second feed. ACLED registration is at <https://acleddata.com/>. Note
-that ACLED has moved auth models more than once; if the relay logs
-`ACLED API error: 403`, check whether your account now needs an API key rather
-than email and password.
+a redundant second feed. ACLED registration is at <https://acleddata.com/>.
+
+Use your acleddata.com **email and password**. Upstream exchanges them for an
+OAuth token and refreshes it. A fixed `ACLED_ACCESS_TOKEN` also works, but only
+until it expires (about a day), and then ACLED answers 403. To check access,
+run `scripts/check-acled.sh` (`--podman` for the Mac or the NUC). It logs in
+from inside the dashboard container and asks for 14 days of Iran events, and
+says which part failed: the login, the account's API access, or the network.
+Without ACLED, CII still builds (`containers/cii-acled/`), but the unrest and
+conflict components read 0.
 
 ## The image
 
