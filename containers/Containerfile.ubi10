@@ -139,6 +139,13 @@ RUN node containers/patch-mcp-cyber-incidents.mjs
 RUN node containers/cii-acled/patch.mjs \
  && NODE_NO_WARNINGS=1 npx tsx --test containers/cii-acled/acled-403.test.mts
 
+# The API server's fetch wrapper sent POST bodies chunked (no Content-Length),
+# so the gateway refused in-process POSTs to GET-only routes with 405. Ask's
+# get_country_brief failed that way on every call. The test reads the header
+# off a real request from the wrapper.
+RUN node containers/sidecar-content-length/patch.mjs \
+ && node --test containers/sidecar-content-length/content-length.test.mjs
+
 RUN node containers/patch-intel-history-env.mjs reader sidecar \
  && NODE_NO_WARNINGS=1 npx tsx --test containers/intel-archive/reader.test.mts \
  && node --test containers/intel-archive/sidecar.test.mjs
