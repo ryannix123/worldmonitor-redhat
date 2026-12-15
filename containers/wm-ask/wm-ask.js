@@ -76,6 +76,7 @@
     'Where are the carrier strike groups right now?',
     'Which regions show the highest escalation risk today?',
     'Brief me on the First Island Chain.',
+    'Give me a SITREP for the conflict with Iran, including the Strait of Hormuz.',
     'Where are the Marine Expeditionary Units right now?',
     'Which countries have new embassy or evacuation warnings?',
     'What cyberattacks were reported this week, and who was hit?'
