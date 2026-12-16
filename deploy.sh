@@ -253,8 +253,8 @@ if [[ "$DO_SLEEP" == true || "$DO_WAKE" == true ]]; then
   else
     info "Waking World Monitor in '$NS'"
     WOKEN=""   # Deployments scaled up from below their target: their pods are new
-    # Redis first, so the relay and dashboard find their cache when they start.
-    for d in $(printf '%s\n' $DEPLOYS | grep '/redis$'; printf '%s\n' $DEPLOYS | grep -v '/redis$'); do
+    wake_one() {   # deployment
+      local d="$1" want have
       want="$(oc get "$d" -o jsonpath="{.metadata.annotations['worldmonitor/sleep-replicas']}")"
       want="${want:-1}"
       have="$(oc get "$d" -o jsonpath='{.spec.replicas}')"
@@ -266,7 +266,21 @@ if [[ "$DO_SLEEP" == true || "$DO_WAKE" == true ]]; then
         WOKEN="$WOKEN $d"
       fi
       oc annotate "$d" "$REPLICAS_ANN-" >/dev/null 2>&1 || true
+    }
+    # Redis and redis-rest first, and wait for them: the relay seeds its feeds
+    # as soon as it starts, and writes them through redis-rest. Started
+    # together, the relay's boot writes failed (ECONNREFUSED to redis-rest),
+    # and feeds like satellites stayed empty until their next cycle (2 h).
+    STORE="$(printf '%s\n' $DEPLOYS | grep -E '/(redis|redis-rest)$' || true)"
+    for d in $STORE; do wake_one "$d"; done
+    for d in $STORE; do
+      if oc rollout status "$d" --timeout=5m >/dev/null 2>&1; then
+        echo "  $d ready"
+      else
+        echo "  $d not ready after 5 minutes; starting the rest anyway (check: oc get pods)"
+      fi
     done
+    for d in $(printf '%s\n' $DEPLOYS | grep -vE '/(redis|redis-rest)$'); do wake_one "$d"; done
     for cj in $CRONJOBS; do
       if [[ "$(oc get "$cj" -o jsonpath="{.metadata.annotations['worldmonitor/suspended-by-sleep']}")" == "true" ]]; then
         oc patch "$cj" --type=merge -p "{\"spec\":{\"suspend\":false},\"metadata\":{\"annotations\":{\"$SUSPENDED_ANN\":null}}}" >/dev/null
