@@ -88,8 +88,23 @@ To roll by hand instead: `oc rollout restart deploy/worldmonitor`.
 
 `--sleep` keeps volumes, secrets and config, and stops everything that could
 call the AI model, including the scheduled jobs (`oc scale` alone leaves
-CronJobs running). `--wake` resumes only the CronJobs `--sleep` suspended. The
-relay needs a few minutes after waking to refill satellite and fleet data.
+CronJobs running). `--wake` resumes only the CronJobs `--sleep` suspended.
+
+On wake:
+
+- **Images:** the new pods pull each tag again (`imagePullPolicy: Always`), so
+  you get the overnight build. `--wake` clears the update job's record of the
+  last image it rolled out on those Deployments, so the 05:00 run records the
+  running images instead of restarting everything a second time. A bad image
+  pulled on wake is not rolled back automatically, unlike the 05:00 job.
+- **Data:** Redis keeps its data, but entries that expired overnight are gone.
+  `--wake` waits for Redis, the relay and the dashboard, then starts the news
+  digest, military and hourly seeder jobs right away rather than at their next
+  slot (the hourly seeders could otherwise be up to an hour away). Ctrl-C
+  during the wait is safe: the jobs then run on schedule.
+- **Config:** `--wake` doesn't apply manifests. After a PR that changes YAML
+  (a new CronJob, env var or network policy), run a full
+  `./deploy.sh -o overlays/sandbox-quay` once.
 
 ## The AIS relay requires a key to start
 
