@@ -36,6 +36,11 @@ Usage: ./deploy.sh [options]
       --wake           Undo --sleep, or recover after the Developer Sandbox
                        idler: scale back up and resume the CronJobs --sleep
                        suspended (ones you suspended yourself stay suspended).
+                       New pods pull the latest images. Then waits for the
+                       relay and dashboard and runs the news digest, military
+                       and hourly seeder jobs right away (Ctrl-C skips that).
+                       Does not apply manifest changes: run a full deploy
+                       after a PR that changes YAML.
   -h               This help.
 
 Environment:
@@ -247,6 +252,7 @@ if [[ "$DO_SLEEP" == true || "$DO_WAKE" == true ]]; then
     echo "    Bring it back with: ./deploy.sh --wake"
   else
     info "Waking World Monitor in '$NS'"
+    WOKEN=""   # Deployments scaled up from below their target: their pods are new
     # Redis first, so the relay and dashboard find their cache when they start.
     for d in $(printf '%s\n' $DEPLOYS | grep '/redis$'; printf '%s\n' $DEPLOYS | grep -v '/redis$'); do
       want="$(oc get "$d" -o jsonpath="{.metadata.annotations['worldmonitor/sleep-replicas']}")"
@@ -257,6 +263,7 @@ if [[ "$DO_SLEEP" == true || "$DO_WAKE" == true ]]; then
       else
         oc scale "$d" --replicas="$want" >/dev/null
         echo "  $d scaled to $want"
+        WOKEN="$WOKEN $d"
       fi
       oc annotate "$d" "$REPLICAS_ANN-" >/dev/null 2>&1 || true
     done
@@ -268,8 +275,62 @@ if [[ "$DO_SLEEP" == true || "$DO_WAKE" == true ]]; then
         echo "  $cj stays suspended (it was suspended before --sleep)"
       fi
     done
-    info "Waking up. Give the relay a few minutes to refill satellite and fleet data."
-    echo "    Watch: oc get pods -w"
+
+    # New pods pulled each tag again (imagePullPolicy: Always), so the record
+    # of the image the update job last rolled out is stale; the 05:00
+    # image-update run would see a "new" digest and restart everything again.
+    # Clearing the record makes that run compare the running pods with Quay
+    # and just record them (addons/image-update/image-update.sh, first run).
+    for d in $WOKEN; do
+      for k in $(oc get "$d" -o go-template='{{range $k, $v := .metadata.annotations}}{{$k}}{{"\n"}}{{end}}' 2>/dev/null | grep '^wm-image-digest/' || true); do
+        oc annotate "$d" "$k-" >/dev/null 2>&1 || true
+      done
+    done
+
+    # Wait for the pods the data jobs depend on, then run those jobs now
+    # instead of at their next slot (the hourly seeders could be an hour away,
+    # and Redis entries expired overnight). Ctrl-C here is safe: the stack is
+    # up, the jobs just run on schedule instead.
+    info "Waiting for Redis, the relay and the dashboard"
+    ready=true
+    for d in redis redis-rest ais-relay worldmonitor; do
+      oc get deploy "$d" >/dev/null 2>&1 || continue
+      [[ "$(oc get deploy "$d" -o jsonpath='{.spec.replicas}')" -gt 0 ]] || continue
+      if oc rollout status "deploy/$d" --timeout=5m >/dev/null 2>&1; then
+        echo "  $d ready"
+      else
+        echo "  $d not ready after 5 minutes"; ready=false
+      fi
+    done
+    if [[ "$ready" != true ]]; then
+      echo "  Not starting the data jobs early; they run on their schedules. Check: oc get pods"
+      exit 0
+    fi
+
+    info "Refreshing data now (news digest, military feeds, hourly seeders)"
+    stamp="$(date +%s)"
+    for cj in $CRONJOBS; do
+      name="${cj#*/}"
+      case "$name" in *digest-warmer|*military-seeders|*-seeders) ;; *) continue ;; esac
+      if [[ "$(oc get "$cj" -o jsonpath='{.spec.suspend}')" == "true" ]]; then
+        echo "  $name is suspended, skipping"; continue
+      fi
+      if [[ -n "$(oc get "$cj" -o jsonpath='{.status.active}')" ]]; then
+        echo "  $name is already running, skipping"; continue
+      fi
+      # Keep only this wake's job: manual jobs are not cleaned up by every
+      # CronJob's history limit.
+      for old in $(oc get jobs -o name | grep "^job.batch/$name-wake-" || true); do
+        oc delete "$old" --wait=false >/dev/null 2>&1 || true
+      done
+      if oc create job --from="$cj" "$name-wake-$stamp" >/dev/null; then
+        echo "  started job/$name-wake-$stamp"
+      else
+        echo "  could not start $name (it runs on its schedule)"
+      fi
+    done
+    info "Awake. Panels fill in over the next few minutes as the jobs finish."
+    echo "    Watch: oc get jobs -w"
   fi
   exit 0
 fi
