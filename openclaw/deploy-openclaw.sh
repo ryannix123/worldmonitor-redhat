@@ -103,6 +103,11 @@ v = {
     "openai_api_key": os.environ["OR_KEY"],
     # Nobody opens the Control UI for this; the dashboard uses the HTTP API.
     "skip_pairing": True,
+    # No "what would you like to call me?" first-run ritual: Ask is an
+    # analyst, and a new Sandbox (new workspace volume) started it over.
+    # Needs openclaw-on-openshift with openclaw_skip_bootstrap (older clones
+    # ignore it).
+    "openclaw_skip_bootstrap": True,
     "openclaw_http_chat_completions": True,
     # The image trusts every private range as a proxy by default (for the
     # OpenShift router in front of the Control UI). The dashboard pod is in
