@@ -107,6 +107,11 @@ RUN set -e; f=scripts/seed-gdelt-intel.mjs; \
 RUN node containers/usni-fleet-parser/patch.mjs \
  && node --test containers/usni-fleet-parser/dec7.test.mjs
 
+# --- Relay waits for Redis (containers/relay-wait-redis/) ---------------------
+# The runtime CMD preloads wait-redis.mjs; its test runs it in front of a
+# stand-in relay against a stand-in redis-rest (late, ready, wrong token, down).
+RUN node --test containers/relay-wait-redis/wait-redis.test.mjs
+
 # --- Self-hosted intel-history archive (containers/intel-archive/) -----------
 # Upstream's seeders already build "noteworthy" history records (conflict,
 # unrest, cyber, quakes, ...) and send them to upstream's hosted backend,
@@ -167,6 +172,8 @@ COPY --from=builder /build/shared ./shared
 COPY --from=builder /build/containers/intel-archive/server.mjs \
      /build/containers/intel-archive/store.mjs ./intel-archive/
 COPY package.json ./
+# Waits for redis-rest before the relay starts (loaded by CMD with --import).
+COPY --from=builder /build/containers/relay-wait-redis/wait-redis.mjs /app/wm-wait-redis.mjs
 
 # Arbitrary-UID: group-0 ownership + group-writable on the app dir.
 RUN chgrp -R 0 /app && chmod -R g=u /app
@@ -295,4 +302,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
 
 # scripts/ais-relay.cjs reads PORT (default 3004 in the compose) and the
 # AISSTREAM/OPENSKY/relay-secret env vars. The Deployment provides those.
-CMD ["node", "--require", "/app/wm-api-base-shim.cjs", "scripts/ais-relay.cjs"]
+# --import /app/wm-wait-redis.mjs holds the relay until Redis answers through
+# redis-rest (up to 75 s): its boot-time feed writes failed when it started
+# first, leaving the fleet empty for 6 h (containers/relay-wait-redis/).
+CMD ["node", "--require", "/app/wm-api-base-shim.cjs", "--import", "/app/wm-wait-redis.mjs", "scripts/ais-relay.cjs"]
