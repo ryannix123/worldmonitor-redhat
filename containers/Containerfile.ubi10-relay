@@ -107,6 +107,14 @@ RUN set -e; f=scripts/seed-gdelt-intel.mjs; \
 RUN node containers/usni-fleet-parser/patch.mjs \
  && node --test containers/usni-fleet-parser/dec7.test.mjs
 
+# --- Cyber Incidents: 14 days, health/banking breaches (containers/cyber-incidents-scope/)
+# The Quest Diagnostics breach (2.45M patients) never showed: its reports aged
+# out of the 7-day window, and breach stories labelled health or economic never
+# reached the seeder. The patch changes the seeder (relay image) and the map's
+# snapshot check (dashboard image) together, so it runs in both builds.
+RUN node containers/cyber-incidents-scope/patch.mjs \
+ && NODE_NO_WARNINGS=1 npx tsx --test containers/cyber-incidents-scope/scope.test.mts
+
 # --- World brief ranking: publishers past six (containers/insights-breadth/) -
 # scoreImportance() caps publisher credit at 6, so a 15-publisher crisis story
 # (US strikes on Cuba, 2026-12-28) ranked 17th and missed the world brief.
