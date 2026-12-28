@@ -112,8 +112,10 @@ RUN node containers/usni-fleet-parser/patch.mjs \
 # out of the 7-day window, and breach stories labelled health or economic never
 # reached the seeder. The patch changes the seeder (relay image) and the map's
 # snapshot check (dashboard image) together, so it runs in both builds.
+# `node --import tsx`, not `npx tsx`: this builder copies the tsx package into
+# node_modules (SEEDER_DEV_DEPS above) without its node_modules/.bin link.
 RUN node containers/cyber-incidents-scope/patch.mjs \
- && NODE_NO_WARNINGS=1 npx tsx --test containers/cyber-incidents-scope/scope.test.mts
+ && NODE_NO_WARNINGS=1 node --import tsx --test containers/cyber-incidents-scope/scope.test.mts
 
 # --- World brief ranking: publishers past six (containers/insights-breadth/) -
 # scoreImportance() caps publisher credit at 6, so a 15-publisher crisis story
