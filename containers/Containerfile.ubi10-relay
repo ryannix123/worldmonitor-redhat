@@ -117,6 +117,14 @@ RUN node containers/usni-fleet-parser/patch.mjs \
 RUN node containers/cyber-incidents-scope/patch.mjs \
  && NODE_NO_WARNINGS=1 node --import tsx --test containers/cyber-incidents-scope/scope.test.mts
 
+# --- Feed: US state and local government cyberattacks (containers/feed-us-gov-cyber/)
+# Wyoming's cyber state of emergency (2026-12-28) was in local outlets only for
+# hours. Adds one Google News keyword search (upstream's pattern for 167 feeds)
+# to tech/security and registers it as upstream requires: catalog, outlet
+# profile, docs row, regenerated catalogs and provenance. Before the app build.
+RUN node containers/feed-us-gov-cyber/patch.mjs \
+ && NODE_NO_WARNINGS=1 node --import tsx --test containers/feed-us-gov-cyber/feed.test.mts
+
 # --- World brief ranking: publishers past six (containers/insights-breadth/) -
 # scoreImportance() caps publisher credit at 6, so a 15-publisher crisis story
 # (US strikes on Cuba, 2026-12-28) ranked 17th and missed the world brief.

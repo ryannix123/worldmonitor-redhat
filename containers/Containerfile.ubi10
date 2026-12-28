@@ -124,6 +124,14 @@ RUN node containers/patch-map-views.mjs
 RUN node containers/cyber-incidents-scope/patch.mjs \
  && NODE_NO_WARNINGS=1 npx tsx --test containers/cyber-incidents-scope/scope.test.mts
 
+# --- Feed: US state and local government cyberattacks (containers/feed-us-gov-cyber/)
+# Wyoming's cyber state of emergency (2026-12-28) was in local outlets only for
+# hours. Adds one Google News keyword search (upstream's pattern for 167 feeds)
+# to tech/security and registers it as upstream requires: catalog, outlet
+# profile, docs row, regenerated catalogs and provenance. Before the app build.
+RUN node containers/feed-us-gov-cyber/patch.mjs \
+ && NODE_NO_WARNINGS=1 node --import tsx --test containers/feed-us-gov-cyber/feed.test.mts
+
 # --- Ask: a tool for the Cyber Incidents layer -------------------------------
 # Upstream's Cyber Incidents layer (#12351) has no MCP tool yet (deferred until
 # its seeder has run in production), so Ask couldn't answer questions about
