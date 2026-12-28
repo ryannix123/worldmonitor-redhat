@@ -107,6 +107,14 @@ RUN set -e; f=scripts/seed-gdelt-intel.mjs; \
 RUN node containers/usni-fleet-parser/patch.mjs \
  && node --test containers/usni-fleet-parser/dec7.test.mjs
 
+# --- World brief ranking: publishers past six (containers/insights-breadth/) -
+# scoreImportance() caps publisher credit at 6, so a 15-publisher crisis story
+# (US strikes on Cuba, 2026-12-28) ranked 17th and missed the world brief.
+# The patch keeps crediting publishers up to 20; its test uses the real
+# clusterItems() and scoreImportance() and fails unpatched.
+RUN node containers/insights-breadth/patch.mjs \
+ && node --test containers/insights-breadth/breadth.test.mjs
+
 # --- Relay waits for Redis (containers/relay-wait-redis/) ---------------------
 # The runtime CMD preloads wait-redis.mjs; its test runs it in front of a
 # stand-in relay against a stand-in redis-rest (late, ready, wrong token, down).

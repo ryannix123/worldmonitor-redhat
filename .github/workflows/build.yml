@@ -417,6 +417,8 @@ jobs:
           cp -r "$REPO/containers/usni-fleet-parser" "$RUNNER_TEMP/upstream/containers/"
           # Relay waits for redis-rest before starting (module + test).
           cp -r "$REPO/containers/relay-wait-redis" "$RUNNER_TEMP/upstream/containers/"
+          # World brief ranking credits publishers past six (patch + test).
+          cp -r "$REPO/containers/insights-breadth" "$RUNNER_TEMP/upstream/containers/"
           # The intel-history archive service and its writer patch.
           cp "$REPO/containers/patch-intel-history-env.mjs" "$RUNNER_TEMP/upstream/containers/"
           cp -r "$REPO/containers/intel-archive" "$RUNNER_TEMP/upstream/containers/"
