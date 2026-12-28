@@ -14,6 +14,8 @@
 //   finance digest; candidates are `cyber` items OR items whose title/snippet
 //   pair breach wording with personal, health or financial data. The model
 //   step still decides whether each reports an attack on a named victim.
+//   Those added breaches that state an affected count under 100,000 are
+//   skipped (signal over noise); items labelled cyber are unchanged.
 // - src/locales/en.json: the layer's help text says 14 days.
 // - shared/cyber-incidents.ts: window 7 -> 14. The map accepts a snapshot
 //   only if its windowDays equals this constant, so both files must change
@@ -56,9 +58,27 @@ ${MARK}
 // word. The model step still decides whether it reports an attack on a victim.
 const FORK_BREACH_RE = /\\b(data breach|breach(?:es|ed)?|ransomware|hack(?:ed|ers?|ing)?|cyber ?-?attacks?|leak(?:ed|s)?|exposed|stolen|compromised|unauthori[sz]ed access)\\b/i;
 const FORK_PEOPLE_DATA_RE = /\\b(patients?|health ?care|health|medical|hospitals?|clinics?|lab(?:oratory|oratories|s)?|diagnostics?|pharmac(?:y|ies)|insurers?|insurance|banks?|banking|credit unions?|card ?holders?|customers?|account ?holders?|records|personal (?:data|information)|social security|ssns?|pii|hipaa)\\b/i;
+// Signal over noise: a breach that states how many people it affected must
+// reach FORK_MIN_AFFECTED (Quest Diagnostics: 2.45 million) to be considered;
+// a dental office's 3,200 patients is not crisis-wall news. A story that
+// states no count still goes to the model. Items labelled cyber are unchanged.
+const FORK_MIN_AFFECTED = 100_000;
+const FORK_COUNT_RE = /(\\d{1,3}(?:,\\d{3})+|\\d+(?:\\.\\d+)?)\\s*(million|mn|m|thousand|k)?\\s+(?:(?:current|former|and|or|affected|impacted|u\\.?s\\.?|american|more)\\s+)*(patients?|people|persons|individuals|customers?|members?|users?|records|accounts?|account ?holders|card ?holders|clients?|employees|residents|consumers)\\b/gi;
+export function forkAffectedCount(text) {
+  let max = null;
+  for (const m of String(text).matchAll(FORK_COUNT_RE)) {
+    const base = Number(m[1].replace(/,/g, ''));
+    const unit = (m[2] || '').toLowerCase();
+    const n = base * (unit === 'million' || unit === 'mn' || unit === 'm' ? 1e6 : unit === 'thousand' || unit === 'k' ? 1e3 : 1);
+    if (Number.isFinite(n) && (max === null || n > max)) max = n;
+  }
+  return max;
+}
 export function forkIsPeopleDataBreach(item) {
   const text = \`\${item?.title ?? ''} \${item?.snippet ?? ''}\`;
-  return FORK_BREACH_RE.test(text) && FORK_PEOPLE_DATA_RE.test(text);
+  if (!FORK_BREACH_RE.test(text) || !FORK_PEOPLE_DATA_RE.test(text)) return false;
+  const affected = forkAffectedCount(text);
+  return affected === null || affected >= FORK_MIN_AFFECTED;
 }`],
     ["    if (item?.threat?.category !== 'cyber') continue;",
      "    if (item?.threat?.category !== 'cyber' && !forkIsPeopleDataBreach(item)) continue; // fork: cyber-incidents-scope"],

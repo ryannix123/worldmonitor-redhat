@@ -75,3 +75,24 @@ test("the layer's English help text says 14 days", () => {
   assert.ok(cyber.length >= 2, 'cyber incidents help text not found');
   for (const line of cyber) assert.match(line, /\b14 days\b/, line.trim().slice(0, 90));
 });
+
+test('health and banking breaches under 100,000 people are skipped; larger or uncounted ones are not', () => {
+  const keep = [
+    'Bank says hackers accessed 500,000 customer accounts',
+    'Hospital ransomware attack: 1.2M patients notified',
+    'Clinic reports data breach affecting patients',
+  ];
+  const skip = [
+    'Dental practice data breach exposes 3,200 patients',
+    'Credit union breach affects 12k members',
+    'Insurer data breach impacts 85,000 current and former members',
+  ];
+  const got = titles([...keep, ...skip].map((t) => item(t, 'health')));
+  for (const t of keep) assert.ok(got.includes(t), `kept: ${t}`);
+  for (const t of skip) assert.ok(!got.includes(t), `should skip: ${t}`);
+});
+
+test('the size floor leaves items labelled cyber alone', () => {
+  const t = 'Dental practice data breach exposes 3,200 patients';
+  assert.ok(titles([item(t, 'cyber')]).includes(t));
+});
