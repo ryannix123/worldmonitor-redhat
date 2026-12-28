@@ -116,6 +116,14 @@ RUN node containers/patch-country-overrides.mjs
 # shipping a silent no-op.
 RUN node containers/patch-map-views.mjs
 
+# --- Cyber Incidents: 14 days, health/banking breaches (containers/cyber-incidents-scope/)
+# The Quest Diagnostics breach (2.45M patients) never showed: its reports aged
+# out of the 7-day window, and breach stories labelled health or economic never
+# reached the seeder. The patch changes the seeder (relay image) and the map's
+# snapshot check (dashboard image) together, so it runs in both builds.
+RUN node containers/cyber-incidents-scope/patch.mjs \
+ && NODE_NO_WARNINGS=1 npx tsx --test containers/cyber-incidents-scope/scope.test.mts
+
 # --- Ask: a tool for the Cyber Incidents layer -------------------------------
 # Upstream's Cyber Incidents layer (#12351) has no MCP tool yet (deferred until
 # its seeder has run in production), so Ask couldn't answer questions about
