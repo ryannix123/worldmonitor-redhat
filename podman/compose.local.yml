@@ -343,9 +343,12 @@ services:
         # rebuild it with a 30 s limit -- shorter than a cold build of ~955 feeds here.
         # Each timeout re-served the previous brief, so the panel froze for two weeks
         # in Nov 2026. Building it now and every 10 min after keeps it present; feeds
+        # Tech and finance too: the Cyber Incidents seeder reads them (security feeds,
+        # banking breaches); with only `full` built, neither existed without an open
+        # Tech or Finance tab. The three build in parallel.
         # are cached per feed, and the build calls no LLM, so it costs no tokens.
         warm_digest() {
-          node -e 'fetch(process.env.API_BASE_URL + "/api/news/v1/list-feed-digest?variant=full&lang=en", { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36", "Origin": "https://worldmonitor.app", "X-WorldMonitor-Key": process.env.WORLDMONITOR_RELAY_KEY || "" }, signal: AbortSignal.timeout(150000) }).then(function (r) { if (!r.ok) console.log("[digest-warm] HTTP " + r.status); return r.arrayBuffer(); }).catch(function (e) { console.log("[digest-warm] " + e.message); })'
+          node -e '["full", "tech", "finance"].forEach(function (v) { fetch(process.env.API_BASE_URL + "/api/news/v1/list-feed-digest?lang=en&variant=" + v, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36", "Origin": "https://worldmonitor.app", "X-WorldMonitor-Key": process.env.WORLDMONITOR_RELAY_KEY || "" }, signal: AbortSignal.timeout(150000) }).then(function (r) { if (!r.ok) console.log("[digest-warm] " + v + " HTTP " + r.status); return r.arrayBuffer(); }).catch(function (e) { console.log("[digest-warm] " + v + " " + e.message); }); })'
         }
         echo "[seeders] building the news digest before the first pass"
         warm_digest
