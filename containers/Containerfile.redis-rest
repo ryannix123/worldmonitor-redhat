@@ -21,7 +21,7 @@
 #                          process cannot bind 80.
 # =============================================================================
 
-FROM registry.access.redhat.com/ubi10/nodejs-22:latest AS builder
+FROM registry.access.redhat.com/ubi10/nodejs-24:latest AS builder
 
 USER root
 WORKDIR /build
@@ -36,7 +36,10 @@ RUN npm init -y >/dev/null 2>&1 && \
 # -----------------------------------------------------------------------------
 # Runtime
 # -----------------------------------------------------------------------------
-FROM registry.access.redhat.com/ubi10/nodejs-22:latest AS runtime
+# Runtime on ubi-minimal with Node 24 only: the full nodejs-22 image carried npm
+# (bundled tar with six High advisories), vim and build tooling the proxy never
+# uses. The redis client installed above is plain JavaScript.
+FROM registry.access.redhat.com/ubi10/ubi-minimal:latest AS runtime
 
 LABEL name="worldmonitor-redis-rest" \
       summary="Upstash-compatible Redis REST proxy for World Monitor on OpenShift" \
@@ -46,6 +49,13 @@ LABEL name="worldmonitor-redis-rest" \
       io.openshift.tags="redis,cache,nodejs,ubi10"
 
 USER root
+RUN microdnf upgrade -y --nodocs --setopt=install_weak_deps=0 \
+ && microdnf install -y --nodocs --setopt=install_weak_deps=0 nodejs24 \
+ && alternatives --install /usr/bin/node node /usr/bin/node-24 24 \
+ && microdnf clean all \
+ && rm -rf /var/cache/yum /var/cache/dnf \
+ && node --version
+ENV HOME=/app
 WORKDIR /app
 
 COPY --from=builder --chown=1001:0 /build/node_modules /app/node_modules

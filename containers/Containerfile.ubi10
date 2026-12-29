@@ -233,7 +233,9 @@ LABEL org.opencontainers.image.title="World Monitor (UBI 10)" \
 # (the entrypoint templates LOCAL_API_PORT/LOCAL_API_TOKEN into nginx.conf).
 # shadow-utils is install-only — removed in the same layer so no useradd/groupadd
 # binary ships in the final image.
-RUN microdnf install -y --nodocs --setopt=install_weak_deps=0 \
+# Apply errata published since Red Hat last rebuilt the base image first.
+RUN microdnf upgrade -y --nodocs --setopt=install_weak_deps=0 \
+ && microdnf install -y --nodocs --setopt=install_weak_deps=0 \
       nodejs24 nginx gettext shadow-utils \
  && alternatives --install /usr/bin/node node /usr/bin/node-24 24 \
  && alternatives --install /usr/bin/npm npm /usr/bin/npm-24 24 \

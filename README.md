@@ -71,9 +71,10 @@ laptop. Same app, you pick the amount of platform.
 The interesting parts aren't "it runs" — it's *how* it was made to run safely
 and repeatably:
 
-- **UBI 10, not Alpine.** Both images rebuilt on Red Hat's supported base
-  (`ubi10/nodejs-24`, `ubi-minimal`), matching the app's Node 24 requirement
-  with no version compromise.
+- **UBI 10, not Alpine.** All three images run on Red Hat's `ubi10/ubi-minimal`
+  with RHEL's `nodejs24` (the full `ubi10/nodejs-24` image is used only to
+  build), matching the app's Node 24 requirement with no version compromise.
+  Every runtime stage runs `microdnf upgrade` first, and none ships npm.
 - **No init system.** The upstream image runs supervisord to babysit nginx and a
   Node sidecar. This replaces it with a 40-line signal-handling shell entrypoint
   — smaller image, fewer CVEs, and a documented reason (`exec nginx` as PID 1
@@ -390,12 +391,17 @@ Nightly at 07:00 UTC (02:00 CDT), plus on push and manual dispatch:
   image:
   - the app (`build`, `Containerfile.ubi10`) — smoke test hits the health
     endpoint, the SPA fallback, and asserts non-root UID
-  - the relay (`build-relay`, `Containerfile.ubi10-relay`)
+  - the relay (`build-relay`, `Containerfile.ubi10-relay`) — smoke test checks
+    the relay stays up, the tools the seeder jobs call are present, npm is
+    absent, Node has full ICU, and the seeder utilities load
   - the Redis REST proxy (`build-redis-rest`, `Containerfile.redis-rest`) —
     smoke test writes via POST and reads back via path-style GET, the exact call
     hiett's SRH 404s on, plus an unauthenticated-request check
-- Syft SBOM + Grype scan per image, published to the run summary and retained as
-  an artifact. No severity gate — the scan reports, it doesn't block
+- Syft SBOM + Grype scan per image (both pinned: `SYFT_VERSION` /
+  `GRYPE_VERSION` in `build.yml`; the vulnerability database is fetched fresh
+  each run), published to the run summary and retained as an artifact. No
+  severity gate — the scan reports, it doesn't block. High or Critical findings
+  **with a fix available** open an issue (see below)
 - Pushes `<sha>`, `relay-<sha>`, `redis-rest-<sha>` and their `latest` tags to
   `quay.io/ryan_nix/worldmonitor` (floating tags mirrored to the old
   `worldmonitor-openshift` repo until 2026-12-31)
@@ -436,6 +442,22 @@ successful build closes it. A failed build publishes nothing, so deployments
 keep the last good images. Fork patches that report upstream moved something
 need `containers/` updated; registry or network errors usually clear with
 **Re-run failed jobs**. This is the `report` job in `build.yml`.
+
+### When a published image has a fixable vulnerability
+
+After images are published, the same `report` job collects every High or
+Critical finding that already has a fix (`ci/fixable-findings.py`) and keeps
+one issue labelled `security-fixable` in step: opened when the list is
+non-empty, edited with a comment (so you get notified) when the list changes,
+closed when it is empty. Each row says who fixes it:
+
+- **rpm**: Red Hat errata. The next nightly applies it through `microdnf
+  upgrade`; if it persists, the erratum hasn't reached the UBI repos yet.
+- **npm under `/app/node_modules`**: upstream's dependency tree. Worth an
+  upstream issue or an `overrides` PR to koala73/worldmonitor.
+
+Findings without a fix stay in the run summary only, since nobody can act on
+them yet.
 
 ### Tag retention on Quay
 
