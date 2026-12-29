@@ -11,6 +11,15 @@ on:
       - 'containers/**'
       - '.github/workflows/build.yml'
       - 'upstream.env'
+  # Pull requests that touch the images build, smoke-test and scan every image
+  # on both arches, and publish nothing: Push, manifest and report all skip
+  # pull_request events.
+  pull_request:
+    paths:
+      - 'containers/**'
+      - 'ci/**'
+      - '.github/workflows/build.yml'
+      - 'upstream.env'
   workflow_dispatch:
     inputs:
       ref:
@@ -40,6 +49,12 @@ env:
   LEGACY_IMAGE_NAME: worldmonitor-openshift
   LEGACY_MIRROR_UNTIL: "2026-12-31"
   UPSTREAM_REPO: koala73/worldmonitor
+  # Scanner versions, pinned so the installer script and binary are a known
+  # release rather than whatever is on the default branch the moment a job runs.
+  # Bump them deliberately (Dependabot cannot see these). The vulnerability
+  # database is still downloaded fresh on every run.
+  SYFT_VERSION: v1.58.0
+  GRYPE_VERSION: v0.124.0
   # How long per-commit tags live on Quay. Quay reads `quay.expires-after` only
   # as a LABEL on images; it IGNORES annotations on manifest lists, and gives a
   # list the expiry of the labeled images inside it. So:
@@ -295,8 +310,8 @@ jobs:
           # GitHub sometimes answers the installer's release lookup with a 5xx;
           # retry instead of failing the whole image build on a blip.
           for attempt in 1 2 3; do
-            curl -sSfL --retry 3 https://raw.githubusercontent.com/anchore/syft/main/install.sh \
-              | sh -s -- -b /usr/local/bin && break
+            curl -sSfL --retry 3 "https://raw.githubusercontent.com/anchore/syft/${SYFT_VERSION}/install.sh" \
+              | sh -s -- -b /usr/local/bin "$SYFT_VERSION" && break
             [ "$attempt" = 3 ] && { echo "::error::syft install failed 3 times"; exit 1; }
             echo "syft install failed (attempt $attempt), retrying in 30s"; sleep 30
           done
@@ -308,8 +323,8 @@ jobs:
         id: scan
         run: |
           set -euo pipefail
-          curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh \
-            | sh -s -- -b /usr/local/bin
+          curl -sSfL --retry 3 "https://raw.githubusercontent.com/anchore/grype/${GRYPE_VERSION}/install.sh" \
+            | sh -s -- -b /usr/local/bin "$GRYPE_VERSION"
           # Report only — no failure threshold. The UBI base carries CVEs that
           # Red Hat has triaged as not-affected or has not shipped fixes for,
           # so a severity gate here fails on things this repo cannot remediate.
@@ -516,6 +531,21 @@ jobs:
           fi
 
           echo "relay started and stayed up with a dummy key"
+
+          # The runtime is ubi-minimal with only what the jobs on this image
+          # call: the seeder and digest-warmer shell scripts, the relay's and
+          # _seed-utils' curl calls, and Node with full ICU. npm is left out on
+          # purpose (its bundled tar/cross-spawn were most of the fixable findings).
+          podman run --rm --entrypoint sh "localhost/${RELAY_IMAGE}:amd64" -c '
+            set -e
+            for t in node sh curl timeout grep sed tail mktemp env date sleep dirname basename; do
+              command -v "$t" >/dev/null || { echo "missing tool: $t"; exit 1; }
+            done
+            if command -v npm >/dev/null; then echo "npm should not be in the runtime image"; exit 1; fi
+            curl --version | head -1
+            node -e "const n = new Intl.DisplayNames([\"en\"], {type: \"region\"}).of(\"IR\"); if (n !== \"Iran\") { console.error(\"no full ICU: IR -> \" + n); process.exit(1) }"
+            cd /app && node --input-type=module -e "await import(\"/app/scripts/_seed-utils.mjs\"); console.log(\"seed utils load\")"
+          '
           UID_IN_IMAGE="$(podman inspect localhost/${RELAY_IMAGE}:amd64 --format '{{.Config.User}}')"
           [ "$UID_IN_IMAGE" = "1001" ] || { echo "::error::expected USER 1001, got '${UID_IN_IMAGE}'"; exit 1; }
           podman rm -f relay-smoke || echo "::warning::relay-smoke cleanup failed (runner podman netns); assertions already passed"
@@ -529,12 +559,12 @@ jobs:
           # GitHub sometimes answers the installer's release lookup with a 5xx;
           # retry instead of failing the whole image build on a blip.
           for attempt in 1 2 3; do
-            curl -sSfL --retry 3 https://raw.githubusercontent.com/anchore/syft/main/install.sh \
-              | sh -s -- -b /usr/local/bin && break
+            curl -sSfL --retry 3 "https://raw.githubusercontent.com/anchore/syft/${SYFT_VERSION}/install.sh" \
+              | sh -s -- -b /usr/local/bin "$SYFT_VERSION" && break
             [ "$attempt" = 3 ] && { echo "::error::syft install failed 3 times"; exit 1; }
             echo "syft install failed (attempt $attempt), retrying in 30s"; sleep 30
           done
-          curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
+          curl -sSfL --retry 3 "https://raw.githubusercontent.com/anchore/grype/${GRYPE_VERSION}/install.sh" | sh -s -- -b /usr/local/bin "$GRYPE_VERSION"
           syft "oci-archive:relay-${{ matrix.arch }}.tar" \
             -o "spdx-json=sbom-relay-${{ matrix.arch }}.spdx.json" -o table
           # Report only — see the note on the app's Scan step.
@@ -707,12 +737,12 @@ jobs:
           # GitHub sometimes answers the installer's release lookup with a 5xx;
           # retry instead of failing the whole image build on a blip.
           for attempt in 1 2 3; do
-            curl -sSfL --retry 3 https://raw.githubusercontent.com/anchore/syft/main/install.sh \
-              | sh -s -- -b /usr/local/bin && break
+            curl -sSfL --retry 3 "https://raw.githubusercontent.com/anchore/syft/${SYFT_VERSION}/install.sh" \
+              | sh -s -- -b /usr/local/bin "$SYFT_VERSION" && break
             [ "$attempt" = 3 ] && { echo "::error::syft install failed 3 times"; exit 1; }
             echo "syft install failed (attempt $attempt), retrying in 30s"; sleep 30
           done
-          curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
+          curl -sSfL --retry 3 "https://raw.githubusercontent.com/anchore/grype/${GRYPE_VERSION}/install.sh" | sh -s -- -b /usr/local/bin "$GRYPE_VERSION"
           syft "oci-archive:redis-rest-${{ matrix.arch }}.tar" \
             -o "spdx-json=sbom-redis-rest-${{ matrix.arch }}.spdx.json" -o table
           # Report only — see the note on the app's Scan step.
@@ -918,4 +948,67 @@ jobs:
             echo "Closed #${open_issue}"
           else
             echo "Nothing to report."
+          fi
+
+      # Fixable High/Critical findings in what was just published, as one issue
+      # labelled security-fixable: opened when the list is non-empty, updated
+      # (with a comment, so you get notified) when the list changes, closed when
+      # it empties. Findings without a fix stay in each run's summary only.
+      - uses: actions/checkout@v4
+        if: needs.manifest.result == 'success'
+        with:
+          sparse-checkout: ci
+
+      - uses: actions/download-artifact@v4
+        if: needs.manifest.result == 'success'
+        with:
+          pattern: security-*
+          path: scans
+
+      - name: Open, update or close the fixable-vulnerabilities issue
+        if: needs.manifest.result == 'success'
+        env:
+          SEC_LABEL: security-fixable
+        run: |
+          set -euo pipefail
+          python3 ci/test_fixable_findings.py
+          mapfile -t files < <(find scans -name 'scan-*.json' | sort)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No scan reports downloaded; leaving the issue alone."
+            exit 0
+          fi
+          out="$(python3 ci/fixable-findings.py fixable.md "${files[@]}")"
+          count="$(sed -n 's/^count=//p' <<<"$out")"
+          fp="$(sed -n 's/^fingerprint=//p' <<<"$out")"
+          echo "### Fixable High/Critical: ${count}" >> "$GITHUB_STEP_SUMMARY"
+          cat fixable.md >> "$GITHUB_STEP_SUMMARY"
+
+          open_issue="$(gh issue list --repo "$REPO" --label "$SEC_LABEL" --state open --json number --jq '.[0].number // empty')"
+          if [ "$count" -gt 0 ]; then
+            {
+              echo "<!-- fingerprint:${fp} -->"
+              echo "Found in ${RUN_URL} (upstream \`${UPSTREAM_SHA:0:8}\`)."
+              echo
+              cat fixable.md
+            } > body.md
+            if [ -z "$open_issue" ]; then
+              gh label create "$SEC_LABEL" --repo "$REPO" --color D93F0B \
+                --description "Published image has a High/Critical vulnerability with a fix available" 2>/dev/null || true
+              gh issue create --repo "$REPO" --label "$SEC_LABEL" --assignee "$OWNER" \
+                --title "Fixable High/Critical vulnerabilities in published images" --body-file body.md
+            else
+              old="$(gh issue view "$open_issue" --repo "$REPO" --json body --jq .body | grep -oE 'fingerprint:[0-9a-f]+' | head -1 || true)"
+              if [ "$old" = "fingerprint:${fp}" ]; then
+                echo "#${open_issue} already lists these findings."
+              else
+                gh issue edit "$open_issue" --repo "$REPO" --body-file body.md
+                gh issue comment "$open_issue" --repo "$REPO" \
+                  --body "The list of fixable findings changed in ${RUN_URL}. The description now shows the current list."
+              fi
+            fi
+          elif [ -n "$open_issue" ]; then
+            gh issue close "$open_issue" --repo "$REPO" \
+              --comment "No fixable High or Critical findings remain in the images published by ${RUN_URL}. Closing."
+          else
+            echo "No fixable High or Critical findings."
           fi
