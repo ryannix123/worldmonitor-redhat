@@ -200,6 +200,8 @@ jobs:
           cp -r "$REPO/containers/digest-lastgood" "$RUNNER_TEMP/upstream/containers/"
           # Cyber Incidents: 14-day window, health/banking breaches (patch + test).
           cp -r "$REPO/containers/cyber-incidents-scope" "$RUNNER_TEMP/upstream/containers/"
+          # Feed: US state and local government cyberattacks (patch + test).
+          cp -r "$REPO/containers/feed-us-gov-cyber" "$RUNNER_TEMP/upstream/containers/"
           # API server fetch: Content-Length on POST bodies (patch + test).
           cp -r "$REPO/containers/sidecar-content-length" "$RUNNER_TEMP/upstream/containers/"
           # The "Ask" overlay (run by the Containerfile after vite build).
@@ -423,6 +425,8 @@ jobs:
           cp -r "$REPO/containers/insights-breadth" "$RUNNER_TEMP/upstream/containers/"
           # Cyber Incidents: 14-day window, health/banking breaches (patch + test).
           cp -r "$REPO/containers/cyber-incidents-scope" "$RUNNER_TEMP/upstream/containers/"
+          # Feed: US state and local government cyberattacks (patch + test).
+          cp -r "$REPO/containers/feed-us-gov-cyber" "$RUNNER_TEMP/upstream/containers/"
           # The intel-history archive service and its writer patch.
           cp "$REPO/containers/patch-intel-history-env.mjs" "$RUNNER_TEMP/upstream/containers/"
           cp -r "$REPO/containers/intel-archive" "$RUNNER_TEMP/upstream/containers/"
