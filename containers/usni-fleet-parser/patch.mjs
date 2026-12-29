@@ -39,7 +39,7 @@ import { fileURLToPath } from 'node:url';
 const FILE = 'scripts/lib/usni-fleet-parser.cjs';
 const MARK = 'fork patch: containers/usni-fleet-parser/patch.mjs';
 const PARTS = [
-  { fn: 'usniParseArticle', file: 'parse-article.js', sha256: '95570da72a83fa390903c40890b0aabeff916bb4459eef0b82fce022aaeaaab9' },
+  { fn: 'usniParseArticle', file: 'parse-article.js', sha256: 'f3ae86b6b5cff75d7fe2c1bbacaae200fa94a7fa3ed9f4f4a63d4dac1c16a03e' },
   { fn: 'usniDetectStatus', file: 'detect-status.js', sha256: '6a33fdabb6bba3384a5415cce4b6e825844df83381223fd273d99bc3ef93713b' },
 ];
 const here = dirname(fileURLToPath(import.meta.url));
