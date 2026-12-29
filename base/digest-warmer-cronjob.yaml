@@ -52,22 +52,23 @@ spec:
                 - node
                 - -e
                 - >-
-                  var url = process.env.API_BASE_URL + "/api/news/v1/list-feed-digest?variant=full&lang=en";
+                  var base = process.env.API_BASE_URL + "/api/news/v1/list-feed-digest?lang=en&variant=";
+                  var variants = ["full", "tech", "finance"];
                   var headers = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
                   "Origin": "https://worldmonitor.app", "X-WorldMonitor-Key": process.env.WORLDMONITOR_RELAY_KEY || "" };
-                  function warm(attempt) {
-                  return fetch(url, { headers: headers, signal: AbortSignal.timeout(120000) })
+                  function warm(variant, attempt) {
+                  return fetch(base + variant, { headers: headers, signal: AbortSignal.timeout(120000) })
                   .then(function (r) { return r.arrayBuffer().then(function () {
                   if (!r.ok) throw new Error("HTTP " + r.status);
-                  console.log("[digest-warm] HTTP " + r.status + (attempt > 1 ? " on retry" : "")); }); })
+                  console.log("[digest-warm] " + variant + " HTTP " + r.status + (attempt > 1 ? " on retry" : "")); }); })
                   .catch(function (e) {
-                  if (attempt < 2) { console.log("[digest-warm] " + e.message + ", retrying in 20s");
-                  return new Promise(function (done) { setTimeout(done, 20000); }).then(function () { return warm(attempt + 1); }); }
+                  if (attempt < 2) { console.log("[digest-warm] " + variant + " " + e.message + ", retrying in 20s");
+                  return new Promise(function (done) { setTimeout(done, 20000); }).then(function () { return warm(variant, attempt + 1); }); }
                   if (/^HTTP 4\d\d$/.test(e.message) && e.message !== "HTTP 429") {
-                  console.log("[digest-warm] " + e.message + " after retry: configuration problem (key or route), failing");
+                  console.log("[digest-warm] " + variant + " " + e.message + " after retry: configuration problem (key or route), failing");
                   process.exitCode = 1; return; }
-                  console.log("[digest-warm] " + e.message + " after retry: dashboard still warming up, next run in 10 min"); }); }
-                  warm(1);
+                  console.log("[digest-warm] " + variant + " " + e.message + " after retry: dashboard still warming up, next run in 10 min"); }); }
+                  Promise.all(variants.map(function (v) { return warm(v, 1); }));
               env:
                 - name: API_BASE_URL
                   value: "http://worldmonitor:8080"
