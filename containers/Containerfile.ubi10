@@ -263,6 +263,10 @@ WORKDIR /app
 
 COPY --from=builder /build/src-tauri/sidecar/local-api-server.mjs ./local-api-server.mjs
 COPY --from=builder /build/src-tauri/sidecar/package.json ./package.json
+# The API server createRequire()s this at startup for per-host RSS headers
+# (upstream 0f4753c0). ci/check-runtime-copies.py fails the build when upstream's
+# image ships a file like this and ours doesn't.
+COPY --from=builder /build/scripts/shared/rss-host-headers.cjs ./scripts/shared/rss-host-headers.cjs
 # Renders /tmp/nginx-realip.conf at startup (see entrypoint.sh). nginx.conf
 # `include`s that file, so nginx fails to start without it.
 COPY --from=builder /build/docker/render-nginx-realip.mjs ./render-nginx-realip.mjs
